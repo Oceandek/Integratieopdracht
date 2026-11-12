@@ -1,0 +1,17 @@
+# secrets en lokale data
+.env
+*.env
+!.env.example
+**/data/
+**/certs/
+*.key
+*.pem
+# media, werelden en kaarten horen niet in Git
+*.mp4
+*.mkv
+world/
+game01/world-map/output/
+# OS-rommel
+Thumbs.db
+.DS_Store
+desktop.ini

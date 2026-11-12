@@ -1,0 +1,5 @@
+# Linux-bestanden altijd met LF, ook op Windows (scp van scripts naar de VM's)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
