@@ -15,7 +15,7 @@ We zijn met twee in plaats van drie studenten. Daarom verdelen we de drie rollen
 | Nicolas Hongerloot (S2) | platform, applicaties en identity | Traefik, Authentik, Jellyfin, adminapp, uitnodigingspagina |
 
 - **Tailscale-beheerder:** Ocean. **Reservebeheerder:** Nicolas.
-- Authentik is het zwaarste onderdeel. Daarom doet S1 alle infrastructuur en de firewall, en voert hij in week 9-10 de kruistesten van het identity-deel uit.
+- Authentik is het grootste onderdeel (17 van de 80 punten) en vraagt veel tijd. Om het werk eerlijk te verdelen, doet S1 naast netwerk en VPN ook alle infrastructuur en de firewall, zodat S2 zich vanaf week 8 op Authentik kan concentreren. In week 9-10 voert S1 de kruistesten van het identity-deel uit.
 - Elke technische wijziging wordt via een pull request door de andere student nagekeken (p4).
 
 ## Scope
