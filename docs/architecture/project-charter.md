@@ -1,0 +1,93 @@
+# Projectcharter - PixelPeak Studios (groep 6)
+
+## Doel
+
+We bouwen voor de fictieve studio PixelPeak een kleine enterprise-omgeving op één Proxmox-machine: drie Debian-VM's met Jellyfin, Minecraft, een uitnodigingspagina, een wereldkaart en een adminpagina.
+Elke dienst krijgt zijn eigen toegangspad en beveiligingslaag (Tailscale, Traefik, Authentik), en we tonen met positieve en negatieve tests dat netwerktoegang of een geslaagde login niet automatisch toegang tot alles geeft.
+
+## Team en rollen
+
+We zijn met twee in plaats van drie studenten. Daarom verdelen we de drie rollen uit de opdracht (p4) over twee personen:
+
+| Student | Rol | Hoofdtaken |
+|---|---|---|
+| Ocean Dekeyser (S1) | netwerk en infrastructuur | Proxmox, VM's, IP-plan, firewall, Tailscale, DNS, Minecraft, backend van de wereldkaart |
+| Nicolas Hongerloot (S2) | platform, applicaties en identity | Traefik, Authentik, Jellyfin, adminapp, uitnodigingspagina |
+
+- **Tailscale-beheerder:** Ocean. **Reservebeheerder:** Nicolas.
+- Authentik is het zwaarste onderdeel. Daarom doet S1 alle infrastructuur en de firewall, en voert hij in week 9-10 de kruistesten van het identity-deel uit.
+- Elke technische wijziging wordt via een pull request door de andere student nagekeken (p4).
+
+## Scope
+
+**Wel:** alles wat de minimumopdracht vraagt:
+
+- drie Debian-VM's (`edge01`, `media01`, `game01`) binnen het resourcebudget van de Proxmox-machine;
+- host-firewall, Tailscale met een beperkte policy, interne DNS met Split DNS;
+- Traefik als enig toegangspunt voor de webdiensten;
+- Authentik met uitnodigingen, groepen, Jellyfin via OIDC, forward auth en TOTP;
+- Jellyfin, Minecraft, de uitnodigingspagina, de wereldkaart en de adminapp;
+- alle 28 acceptatietests, het procesdossier, het incidentrapport en het risicoregister.
+
+**Niet** (buiten scope volgens p14):
+
+- publicatie op het echte internet;
+- e-mail, een aanvraagformulier of volledig open zelfregistratie;
+- transcoding, hardware acceleration of tv- en gsm-apps voor Jellyfin;
+- een grote wereld, mods of een live kaart;
+- Kubernetes, clusters of high availability;
+- aanpassingen aan campusrouters, access points of centrale firewalls.
+
+Uitbreidingen (p13) doen we pas als alle minimumtests slagen.
+
+## Planning
+
+We volgen de wekelijkse mijlpalen uit de opdracht (p8). Elke week eindigt met bijgewerkte documentatie, de tests van die week en een Git-tag `week-NN`.
+
+| Week | Mijlpaal | Wie vooral |
+|---|---|---|
+| 1 | projectcharter, rollen, IP-plan, resourcebudget, eerste architectuurschets en risico's | samen |
+| 2 | de drie VM's bouwen, SSH-toegang, Docker, listeners "voor" | Ocean (Nicolas schrijft de compose van media01) |
+| 3 | zones, trust boundaries en de toegangsregelmatrix | samen |
+| 4 | host-firewall en de eerste negatieve tests | Ocean |
+| 5 | Tailscale op de drie VM's, tags en policy | Ocean |
+| 6 | DNS, Split DNS, Minecraft-server en VPN-tests | Ocean |
+| 7 | padanalyse van de VPN, zichtbaarheidstabel; Traefik-config voorbereiden | Ocean / Nicolas |
+| 8 | Traefik, Jellyfin, uitnodigingspagina; backend van de wereldkaart | Nicolas / Ocean |
+| 9 | Authentik, uitnodigingen, Jellyfin via OIDC, SSO | Nicolas (Ocean test mee) |
+| 10 | forward auth voor admin en kaart, TOTP, lifecycle, uitvaltests | Nicolas (Ocean test mee) |
+| 11 | alle eindtests, procesdossier, incidentrapport, demo-oefening | samen |
+| 12 | verdediging | samen |
+
+We rekenen op ongeveer 25 tot 30 uur per student (p4).
+
+## Afspraken
+
+- **Communicatie:** via `Discord`. Wie op de ander wacht, laat dat meteen weten.
+- **Werkwijze in Git:** elke stap in een eigen branch, daarna een pull request. De andere student reviewt binnen 24 uur. Niemand pusht rechtstreeks op `main`.
+- **Commits:** klein en met een duidelijke boodschap. Een fout herstellen we met een nieuwe `fix`-commit, nooit door de geschiedenis te herschrijven.
+- **Issues:** per stap een issue op het projectbord, plus aparte issues voor fouten (`bug`), beslissingen (`beslissing`) en risico's (`risico`).
+- **Tags:** wie de laatste PR van de week merget, zet de tag `week-NN`.
+- **Secrets:** wachtwoorden, keys, tokens en uitnodigingslinks komen nooit in Git, screenshots of het dossier (p10). Elk wachtwoord is uniek en alleen voor dit labo (p6.8).
+
+## Definition of Done
+
+Een stap is pas klaar als:
+
+1. de controle uit die stap exact het verwachte resultaat geeft;
+2. de andere student de pull request heeft nagekeken en goedgekeurd;
+3. het procesdossier en, waar nodig, de testmatrix zijn bijgewerkt;
+4. het issue gesloten is.
+
+## Beslissingen en aannames
+
+| # | Onderwerp | Beslissing of aanname | Reden |
+|---|---|---|---|
+| 1 | Scope | We bouwen de volledige scope uit de opdracht. | Er is ons geen beperktere scope meegedeeld voor een groep van twee (p4). |
+| 2 | Groepsblok | Groep 6 gebruikt `10.20.27.150` t.e.m. `10.20.27.159`. Alle VM's krijgen het masker `/16`. | Toegewezen in de lijst "CH11 - IP-adressen per groep". Het blok is geen subnet (p5.2). |
+| 3 | Adres van de Proxmox-VM | We controleren het in stap 5. Ligt het buiten het blok, dan wijzigen we het niet en documenteren we het als afwijking. `.150` houden we vrij. | P5.2 wil het in het blok, maar p4.1 verbiedt ons de managementinterface of uplink te wijzigen. |
+| 4 | Gateway en lab-DNS | We lezen ze af op de Proxmox-host (stap 5). | Dat zijn de netwerkgegevens van het lab (p4.2). |
+| 5 | Jellyfin SSO-plugin | We nemen de recentste stabiele versie van `9p4/jellyfin-plugin-sso` die past bij onze Jellyfin-versie, en zetten die vast. | Er is ons geen goedgekeurde versie meegedeeld (p6.8). |
+| 6 | Wereldkaart | Eén keer een beperkte statische kaart genereren en die met een lichte webcontainer aanbieden. Er draait geen renderer in de omgeving. | Dat is de eerste toegelaten optie in p6.10, en die vraagt geen voorafgaande goedkeuring. |
+| 7 | Publieke labzijde | "Publiek" = elke client in het labnet `10.20.0.0/16` zonder Tailscale en zonder login. We testen vanaf de Proxmox-host. | P3.4 en p6.5 vragen dat we dit exact beschrijven. De Proxmox-host is maar een benadering van een echte gast; die beperking noteren we. |
+| 8 | Minecraft-client | Ocean heeft een gelicentieerde Minecraft Java-account. Of Nicolas er een heeft, vragen we nog na. | P6.11 vraagt minstens één echte verbinding met een gelicentieerde client. |
