@@ -20,7 +20,7 @@ De opdracht vraagt één gecontroleerde project-tailnet voor het team (p6.4). We
 ### Aandachtspunten
 
 - **Proefperiode:** de nieuwe tailnet startte met een *Enterprise trial* van 14 dagen (vanaf 16/11/2026). We kiezen geen betalend plan; daarna valt de tailnet terug op het gratis plan. We gebruiken alleen functies die ook in het gratis plan zitten (tags, groepen in de policy, policy-tests, Split DNS, MagicDNS). Na de proefperiode controleren we dat de policy en de tests nog werken.
-- **Oude tailnet:** de laptop van Ocean is ook nog lid van de oude tailnet `oceandek.github`, met een subnetroute via `vm2`. Voor de tests gebruikt de laptop alleen de project-tailnet. In stap 24 controleren we dat labverkeer niet via de oude subnetroute loopt.
+- **Oude tailnet:** de oude tailnet `oceandek.github` bestaat nog, met een subnetroute via `vm2`. Het toestel waarmee Ocean test, mag alleen in de project-tailnet aangemeld zijn. In stap 24 controleren we dat labverkeer niet via de oude subnetroute loopt.
 
 ## Policy
 
