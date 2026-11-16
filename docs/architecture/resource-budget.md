@@ -1,0 +1,54 @@
+# Resourcebudget
+
+## Beschikbaar op de Proxmox-machine (gemeten in stap 5)
+
+| Resource | Beschikbaar | Grens uit de opdracht (p4.1) |
+|---|---:|---:|
+| CPU | 5 cores | 5 |
+| RAM | 14 GiB (= 15 GB), geen swap | 15 GB |
+| Opslag `local-zfs` | 67,1 GiB vrij (pool 72 GB) | 75 GB, waarvan minstens 15 GB vrij blijft |
+
+## Budget per VM
+
+| VM | vCPU | RAM | Disk | Ballooning | Gemeten (week 2) |
+|---|---:|---:|---:|---|---|
+| edge01 | 1 | 1,5 GiB | 8 GiB | uit | |
+| media01 | 2 | 5,5 GiB | 24 GiB | uit | |
+| game01 | 2 | 3,5 GiB | 12 GiB | uit | |
+| template 9000 | - | - (staat altijd uit) | ± 3 GiB | - | |
+| **Totaal** | **5** | **10,5 GiB** | **± 47 GiB** | | |
+
+## Wat er overblijft voor de host
+
+| RAM | GiB |
+|---|---:|
+| Totaal | 14,0 |
+| 3 VM's | − 10,5 |
+| ZFS-cache (ARC, maximaal) | − 1,3 |
+| **Over voor Proxmox zelf** | **± 2,2** |
+
+| Opslag | GiB |
+|---|---:|
+| Vrij op `local-zfs` | 67,1 |
+| VM-disks + template | − 47 |
+| **Vrij** | **± 20** (= 21,5 GB) |
+
+## Keuzes en reden
+
+- **Geen ballooning en geen geheugenovercommit** (p4.1). De host heeft geen swap: te veel geheugen toewijzen laat dan geen swap toe, maar laat processen of VM's crashen.
+- **ZFS-cache meegerekend.** ZFS gebruikt tot 1,3 GiB RAM van de host als cache. Daarom wijzen we niet meer dan 10,5 GiB aan VM's toe.
+- **Kleinere disks dan de maxima uit p5.1** (10 / 28 / 12 GiB). Op `local-zfs` reserveert ZFS de volledige diskgrootte meteen. Met de maxima en de template bleef er maar ± 14,1 GiB (15,1 GB) vrij: net de grens van 15 GB, en een tijdelijke snapshot kan daar nog van afsnoepen. Met 8 / 24 / 12 GiB blijft er ± 20 GiB vrij. Dat is ruim genoeg voor de diensten: edge01 draait alleen CoreDNS en Traefik, en media01 heeft maximaal 1 GB testmedia (p6.8). p5.1 noemt een *maximale* disk, dus kleiner mag.
+- **Alternatief verworpen:** de storage op thin provisioning (`sparse`) zetten. Dat is een wijziging aan de configuratie van de Proxmox-host, die beheerd wordt door de docent.
+
+## Limieten op containers
+
+| Container | CPU | RAM | Reden |
+|---|---:|---:|---|
+| Minecraft | 1,5 | 2,5 GB (heap ≤ 2 GB) | p6.11 |
+| Jellyfin | 1,5 | 2 GB | p6.2 |
+| wereldkaart (web) | 0,25 | 256 MB | p6.10 |
+| kaartrenderer (eenmalig) | 1 | 1 GB | p6.10 |
+
+## Snapshots
+
+Maximaal één tijdelijke snapshot per VM, alleen vlak voor een risicovolle wijziging, en meteen verwijderd na de test (p4.1).
