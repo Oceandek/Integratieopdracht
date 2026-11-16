@@ -18,7 +18,7 @@ Hoe de oplossing stap voor stap tot stand kwam (p9.1). Per laag: chronologie, on
 
 | Datum | Wie | Wat / waarom | Alternatief of aanname | Probleem, hypothese en oplossing | Controle "klaar" | Commit / issue / test |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 16/11/2026 | Ocean | **Stap 20: tailnet aanmaken.** Een nieuwe project-tailnet `pixelpeak-groep6.org.github`, gekoppeld aan een GitHub-organisatie (optie A). De opdracht vraagt één gecontroleerde project-tailnet met een eigen identiteit per persoon en geen gedeelde accounts (p6.4). Toegang = lid zijn van de GitHub-organisatie, dus Nicolas komt erbij met zijn eigen GitHub-account. Ocean is beheerder, Nicolas reservebeheerder. | Alternatief: de persoonlijke tailnet `oceandek.github` uit workshop Ch6 hergebruiken (optie B). Verworpen omdat daar nog `vm1` en `vm2` staan, met een subnetroute naar `10.20.0.0/16`, en subnetroutes zijn verboden (p6.4). Aanname: de Enterprise-proefperiode van 14 dagen valt daarna terug op het gratis plan; we gebruiken alleen functies die daar ook in zitten. | Bij de eerste login opende Tailscale meteen de oude persoonlijke tailnet. Hypothese: Tailscale had nog geen toegang tot de GitHub-organisatie, dus kon het alleen de persoonlijke tailnet tonen. Oplossing: op GitHub bij *Organization access* **Grant** gegeven voor `pixelpeak-groep6` (de knop *Authorize* bleef eerst even grijs omdat Tailscale al toegang had tot het account), daarna opnieuw aangemeld en de tailnet `pixelpeak-groep6` gekozen. De andere organisaties bewust niet aangeraakt. | De tailnet bestaat, Ocean is Owner, Nicolas is lid via de organisatie (later Admin, stap 21). `docs/access/tailscale-policy.md` beschrijft het beheer en de keuze. | `3671f52`, issue #15 |
 
 ## DNS
 
