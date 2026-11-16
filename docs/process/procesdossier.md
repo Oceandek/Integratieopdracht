@@ -12,7 +12,7 @@ Hoe de oplossing stap voor stap tot stand kwam (p9.1). Per laag: chronologie, on
 
 | Datum | Wie | Wat / waarom | Alternatief of aanname | Probleem, hypothese en oplossing | Controle "klaar" | Commit / issue / test |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 16/11/2026 | Ocean | **Stap 6: IP-plan en resourcebudget.** IP-plan gemaakt: edge01 `.151`, media01 `.152`, game01 `.153`, `.150` vrij gehouden voor de Proxmox-VM (p5.2), `.154-.159` reserve. Alle VM's krijgen het labmasker `/16` met gateway `10.20.0.1`: het blok van tien adressen is een administratieve grens, geen subnet (p5.2). Daarnaast een resourcebudget per VM (vCPU, RAM, disk) zonder ballooning, omdat de host geen swap heeft (p4.1). | Alternatief: een `/28` of `/29` rond ons blok, verworpen omdat de gateway `10.20.0.1` dan buiten het subnet valt. Disks: de maxima uit p5.1 (10/28/12 GiB) verworpen; we kozen 8/24/12 GiB. | Met de maximale disks bleef er op `local-zfs` maar ± 14,1 GiB (15,1 GB) vrij: net op de grens van 15 GB die vrij moet blijven, zonder marge voor een tijdelijke snapshot, omdat ZFS de volledige diskgrootte meteen reserveert. Oplossing: kleinere disks (p5.1 noemt een maximum), zodat er ± 20 GiB vrij blijft. Nieuw risico R06 (adresconflict) toegevoegd. | Conflictcontrole vanaf de Proxmox-host: geen enkel adres van `.150-.159` antwoordde op ping, en `ip neigh` toonde voor geen enkel adres een MAC-adres. Budget: 5 vCPU, 10,5 GiB RAM, ± 2,2 GiB over voor de host, ± 20 GiB disk vrij. | `0358deb`, `2f50453`, issue #6 |
 
 ## VPN (Tailscale)
 
