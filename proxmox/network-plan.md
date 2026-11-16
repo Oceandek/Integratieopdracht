@@ -66,3 +66,36 @@ Dit is de managementinterface die we volgens p4.1 niet mogen wijzigen. We laten 
 - **Geen swap:** te veel geheugen toewijzen laat de host niet swappen, maar laat processen of VM's crashen. Daarom geen ballooning en geen geheugenovercommit (p4.1). Het RAM-budget houdt rekening met de ZFS-cache van 1,3 GiB.
 - **ZFS:** VM-disks komen op `local-zfs`. Snapshots zijn daar mogelijk (maximaal één tijdelijke per VM, p4.1).
 - **Masker:** de host zelf staat op `/24`, maar onze VM's krijgen het labmasker `/16` (p5.2). De gateway `10.20.0.1` ligt binnen dat `/16`.
+
+## Proxmox-netwerken (stap 16)
+
+De opdracht vraagt één VirtIO-netwerkkaart per VM, rechtstreeks op de bestaande bridge `vmbr0`, en geen extra bridge of VLAN (p5.2).
+
+| VM | NIC | Bridge | VLAN |
+|---|---|---|---|
+| 101 edge01 | `net0`, VirtIO | `vmbr0` | geen |
+| 102 media01 | `net0`, VirtIO | `vmbr0` | geen |
+| 103 game01 | `net0`, VirtIO | `vmbr0` | geen |
+
+Controle op de Proxmox-host (16/11/2026):
+
+```text
+$ for i in 101 102 103; do echo "VM $i:"; qm config $i | grep -E '^net'; done
+VM 101:
+net0: virtio=BC:24:11:88:DA:70,bridge=vmbr0
+VM 102:
+net0: virtio=BC:24:11:4A:ED:75,bridge=vmbr0
+VM 103:
+net0: virtio=BC:24:11:63:A3:F3,bridge=vmbr0
+$ ls /sys/class/net | grep -E '^vmbr'
+vmbr0
+```
+
+Elke VM heeft precies één netwerkkaart, en `vmbr0` is de enige bridge op de host.
+
+**Waarom geen extra bridge of VLAN:**
+
+- De opdracht verbiedt het (p5.2), en `vmbr0` is de uplink van de docent, die we niet wijzigen (p4.1).
+- De drie VM's delen hetzelfde laag-2-netwerk `10.20.0.0/16`. De scheiding tussen de zones maken we niet met aparte netwerken, maar met nftables op elke VM (alleen `edge01` mag de backendpoorten bereiken), de Tailscale-policy en Authentik. Zie `docs/network/zones-access-matrix.md`.
+- `edge01` is de trust boundary voor webtoegang, maar niet de gateway of NAT-router: `media01` en `game01` gebruiken zelf de labgateway `10.20.0.1` (p5.2).
+- De Proxmox-firewall gebruiken we niet (`net0` heeft geen `firewall=1`). Alle filtering gebeurt in de VM's zelf, zodat de regels in Git staan en per VM getest kunnen worden.
