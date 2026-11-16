@@ -14,7 +14,7 @@ Groepsblok: `10.20.27.150` - `10.20.27.159`, labnetwerk `10.20.0.0/16`.
 
 | Student | Rol | Bijdrage |
 |---|---|---|
-| `<naam S1>` | netwerk en infrastructuur, VPN, Minecraft, wereldkaart | [bijdrage](docs/process/) |
+| Ocean Dekeyser (S1, `Oceandek`) | netwerk en infrastructuur (Proxmox, VM's, IP-plan, nftables), VPN (Tailscale-beheerder), DNS, Minecraft, wereldkaart | [bijdrage](docs/process/bijdrage-ocean.md) |
 | `<naam S2>` | Traefik, Authentik, Jellyfin, adminapp, uitnodigingspagina | [bijdrage](docs/process/) |
 
 ## Waar vind je wat?
