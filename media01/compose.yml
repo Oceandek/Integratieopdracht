@@ -1,0 +1,137 @@
+# media01: Authentik (server, worker, PostgreSQL), Jellyfin, adminapp en uitnodigingspagina.
+# Drie gescheiden Docker-netwerken (p5.3):
+#   apps      : Jellyfin, adminapp, join-pagina
+#   authentik : Authentik server en worker
+#   db        : internal, alleen PostgreSQL + Authentik server/worker
+# Elke gepubliceerde poort is gebonden aan het labadres van media01 (10.20.27.152);
+# alleen edge01 (Traefik) mag die bereiken (nftables, F03/F04). PostgreSQL krijgt geen poort.
+# Poorten: 9000 Authentik, 8096 Jellyfin, 8080 adminapp, 8081 join-pagina.
+# Echte waarden staan in .env (niet in Git), zie .env.example.
+
+name: pixelpeak-media
+
+services:
+  postgresql:
+    image: docker.io/library/postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB:-authentik}
+      POSTGRES_USER: ${PG_USER:-authentik}
+      POSTGRES_PASSWORD: ${PG_PASS:?database password required}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [db]                      # geen ports: database niet gepubliceerd
+    mem_limit: 512m
+
+  server:
+    image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:?}
+    command: server
+    restart: unless-stopped
+    depends_on:
+      postgresql: { condition: service_healthy }
+    environment: &ak-env
+      AUTHENTIK_POSTGRESQL__HOST: postgresql
+      AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
+      AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?secret key required}
+      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: 10.20.27.151/32   # alleen edge01 mag X-Forwarded-* zetten
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    ports:
+      - "10.20.27.152:9000:9000"
+    shm_size: 512mb
+    volumes:
+      - ./authentik/data:/data
+      - ./authentik/custom-templates:/templates
+      - ./authentik/blueprints:/blueprints/custom:ro
+    networks: [authentik, db]
+    mem_limit: 1200m
+
+  worker:
+    image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:?}
+    command: worker
+    restart: unless-stopped
+    depends_on:
+      postgresql: { condition: service_healthy }
+    environment: *ak-env
+    shm_size: 512mb
+    volumes:
+      - ./authentik/data:/data
+      - ./authentik/custom-templates:/templates
+      - ./authentik/blueprints:/blueprints/custom:ro
+    networks: [authentik, db]
+    mem_limit: 1g
+    # geen docker.sock en geen user: root: niet nodig voor de embedded outpost
+
+  jellyfin:
+    image: jellyfin/jellyfin:${JELLYFIN_TAG:?}
+    restart: unless-stopped
+    ports:
+      - "10.20.27.152:8096:8096"
+    environment:
+      JELLYFIN_PublishedServerUrl: http://jellyfin.pixelpeak.test
+    extra_hosts:
+      - "auth.pixelpeak.test:10.20.27.151"     # OIDC-backchannel loopt via Traefik
+    volumes:
+      - jellyfin-config:/config
+      - jellyfin-cache:/cache
+      - /srv/media:/media:ro                    # media read-only (p6.8)
+    networks: [apps]
+    cpus: 1.5
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  adminapp:
+    image: docker.io/library/python:3.12.7-alpine
+    restart: unless-stopped
+    command: ["python", "/app/app.py"]
+    user: "65534:65534"
+    read_only: true
+    environment:
+      APP_TITLE: PixelPeak admin
+      APP_AUDIENCE: IT-beheerders met TOTP
+      APP_SENSITIVITY: Intern
+    volumes:
+      - ./adminapp/app.py:/app/app.py:ro
+    ports:
+      - "10.20.27.152:8080:8080"
+    networks: [apps]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 30s
+
+  join:
+    image: docker.io/library/nginx:1.27.3-alpine
+    restart: unless-stopped
+    volumes:
+      - ./join-page:/usr/share/nginx/html:ro
+    ports:
+      - "10.20.27.152:8081:80"
+    networks: [apps]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+
+volumes:
+  database:
+  jellyfin-config:
+  jellyfin-cache:
+
+networks:
+  apps: {}
+  authentik: {}
+  db:
+    internal: true
