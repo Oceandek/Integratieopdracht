@@ -12,7 +12,7 @@ name: pixelpeak-media
 
 services:
   postgresql:
-    image: docker.io/library/postgres:16.4-alpine
+    image: docker.io/library/postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${PG_DB:-authentik}
@@ -93,7 +93,7 @@ services:
       start_period: 60s
 
   adminapp:
-    image: docker.io/library/python:3.12.7-alpine
+    image: docker.io/library/python:3.12.16-alpine
     restart: unless-stopped
     command: ["python", "/app/app.py"]
     user: "65534:65534"
@@ -113,7 +113,7 @@ services:
       interval: 30s
 
   join:
-    image: docker.io/library/nginx:1.27.3-alpine
+    image: docker.io/library/nginx:1.30.6-alpine
     restart: unless-stopped
     volumes:
       - ./join-page:/usr/share/nginx/html:ro
