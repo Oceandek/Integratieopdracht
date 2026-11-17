@@ -1,0 +1,38 @@
+# Traefik static config (edge01): entrypoints, providers, logging (p6.5).
+# Routes en middlewares staan apart in dynamic/ (dynamic config).
+# Twee entrypoints met dezelfde routes: lab (labadres) en tailnet (Tailscale-adres).
+
+entryPoints:
+  lab:
+    address: ":80"            # gepubliceerd op 10.20.27.151:80
+  tailnet:
+    address: ":8081"          # gepubliceerd op <EDGE_TS>:80
+  ping:
+    address: "127.0.0.1:8082" # alleen voor de healthcheck
+
+ping:
+  entryPoint: ping
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+api:
+  dashboard: false            # dashboard uit, dus ook niet onbeveiligd bereikbaar
+
+log:
+  level: INFO
+
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    names:
+      RequestPath: drop       # Jellyfin zet soms tokens in de query: pad niet bewaren (ADR 0006)
+    headers:
+      defaultMode: drop       # geen cookies of Authorization in logs
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
