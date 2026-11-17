@@ -5,8 +5,12 @@
 entryPoints:
   lab:
     address: ":80"            # gepubliceerd op 10.20.27.151:80
+    http:
+      aliasHeadersStrategy: delete   # X_Authentik_Username e.d. verwijderen: geen spoofing via header-aliassen (p6.9, IAM-02)
   tailnet:
     address: ":8081"          # gepubliceerd op <EDGE_TS>:80
+    http:
+      aliasHeadersStrategy: delete
   ping:
     address: "127.0.0.1:8082" # alleen voor de healthcheck
 
