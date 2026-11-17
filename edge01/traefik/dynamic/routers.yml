@@ -1,0 +1,37 @@
+# Traefik dynamic config: routers en services (p6.5).
+# Elke router luistert op beide entrypoints (lab en tailnet): dezelfde webroutes lokaal en via Tailscale.
+# Backends op media01 (10.20.27.152); alleen edge01 bereikt die poorten (nftables, F03/F04).
+# Nog niet hier: admin en map (forward auth) en de route voor het Authentik-outpostpad: die volgen in stap 41.
+
+http:
+  routers:
+    join:
+      rule: "Host(`join.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      service: join
+      middlewares: [security-headers]          # bewust GEEN login (p6.7)
+
+    authentik:
+      rule: "Host(`auth.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      service: authentik
+      middlewares: [security-headers]
+
+    jellyfin:
+      rule: "Host(`jellyfin.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      service: jellyfin
+      middlewares: [security-headers]          # WebSockets werken native in Traefik v3; login via OIDC (p6.8)
+
+  services:
+    join:
+      loadBalancer:
+        servers: [{ url: "http://10.20.27.152:8081" }]
+    authentik:
+      loadBalancer:
+        passHostHeader: true
+        servers: [{ url: "http://10.20.27.152:9000" }]
+    jellyfin:
+      loadBalancer:
+        passHostHeader: true
+        servers: [{ url: "http://10.20.27.152:8096" }]
