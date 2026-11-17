@@ -10,12 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 APP_TITLE = os.environ.get("APP_TITLE", "PixelPeak admin")
 APP_AUDIENCE = os.environ.get("APP_AUDIENCE", "IT-beheerders")
 APP_SENSITIVITY = os.environ.get("APP_SENSITIVITY", "Intern")
+# Alleen niet-gevoelige identity-informatie tonen (p6.9):
+# X-Authentik-Email en X-Authentik-Uid worden bewust niet getoond.
 SHOWN_HEADERS = (
     "X-Authentik-Username",
     "X-Authentik-Groups",
-    "X-Authentik-Email",
     "X-Authentik-Name",
-    "X-Authentik-Uid",
     "X-Authentik-Meta-App",
     "X-Authentik-Meta-Provider",
     "X-Forwarded-Host",
