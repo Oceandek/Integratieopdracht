@@ -1,0 +1,48 @@
+# Identity-access-matrix (v1)
+
+Welke testidentiteit welke dienst mag gebruiken, en welke component dat beslist. Dit is het ontwerp voor alle Authentik-tests (p6.6-p6.11, p7). De testidentiteiten staan in `docs/testing/acceptance-tests.md`.
+
+Twee regels gelden overal:
+
+- Netwerktoegang is geen applicatietoegang: wie Traefik bereikt (lab of tailnet), moet voor beschermde diensten nog door Authentik (p6.4).
+- Een login is geen autorisatie: zonder de juiste Authentik-groep volgt een weigering (F16).
+
+## Matrix
+
+| Identiteit | Groepen | join | Authentik-admin | Jellyfin | map | admin | Minecraft |
+|---|---|---|---|---|---|---|---|
+| anoniem (geen login) | - | allow | deny | login vereist | login vereist | login vereist | deny (1) |
+| `t-pending` | `pp-pending-players` | allow | deny | deny | deny | deny | deny |
+| `t-player` | `pp-playtesters` | allow | deny | deny | deny | deny | allow (2) |
+| `t-media` | `pp-media-users` | allow | deny | allow | deny | deny | deny |
+| `t-map` | `pp-map-viewers` | allow | deny | deny | allow | deny | deny |
+| `t-it` | `pp-it-admins` | allow | allow | deny | allow (3) | allow na TOTP | deny |
+
+## Wie beslist per kolom
+
+| Kolom | Beslist door | Hoe |
+|---|---|---|
+| join | Traefik | publieke route zonder login, naar de statische pagina op `media01` (p6.7) |
+| Authentik-admin | Authentik (superuser of groep `pp-it-admins`) | alleen IT krijgt de beheerinterface `/if/admin/` (p6.5, F18) |
+| Jellyfin | Authentik-binding op de Jellyfin-applicatie + de SSO-plugin van Jellyfin | OIDC: alleen `pp-media-users` krijgt een sessie; Traefik routeert alleen (p6.8) |
+| map | Traefik forward auth + Authentik-binding | alleen `pp-map-viewers` (en `pp-it-admins`, zie (3)) (p6.10) |
+| admin | Traefik forward auth + Authentik-binding + TOTP | alleen `pp-it-admins`, met step-up TOTP (p6.9) |
+| Minecraft | Tailscale-policy + Minecraft-whitelist | geen Authentik: `group:minecraft` in Tailscale en de whitelist worden apart toegekend (p6.4, p6.6 punt 6) |
+
+## Opmerkingen
+
+1. **Minecraft voor anoniem:** via Tailscale weigert de policy de verbinding (F09). Lokaal is TCP/25565 wel bereikbaar op het labadres van `game01` (F07, p6.11); daar weigert de whitelist wie er niet op staat (`online-mode`).
+2. **Minecraft voor `t-player`:** de Authentik-groep `pp-playtesters` geeft zelf geen netwerktoegang. De speler moet apart in `group:minecraft` (Tailscale) en op de whitelist staan (p6.6 punt 6).
+3. **Kaart voor IT:** p6.10 laat `pp-it-admins` alleen toe "indien zo gemotiveerd". Motivatie: IT moet na een wijziging of storing kunnen controleren of de kaartroute werkt, zonder een extra testaccount. IT krijgt geen Jellyfin en geen Minecraft, omdat dat voor beheer niet nodig is (least privilege, p2).
+
+## Tests
+
+| Kolom | Tests |
+|---|---|
+| join | `WEB-01`, `WEB-02` |
+| Authentik-admin | `SEC-02` |
+| Jellyfin | `JEL-01`, `JEL-02`, `VPN-01`, `VPN-04` |
+| map | `MAP-01`, `MAP-02`, `MAP-03` |
+| admin | `IAM-01`, `IAM-02` |
+| Minecraft | `VPN-02`, `VPN-03`, `MC-01`, `MC-02` |
+| alle (pending, lifecycle) | `IAM-03`, `IAM-04`, `IAM-05`, `IAM-06` |
