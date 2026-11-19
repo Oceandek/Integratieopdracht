@@ -1,0 +1,35 @@
+# Traefik dynamic config: middlewares (p6.5, p6.9).
+# Volgorde op een beschermde route: strip-identity-headers -> authentik-forward -> security-headers.
+
+http:
+  middlewares:
+    security-headers:              # centraal toegepast op alle routes (p6.5)
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        browserXssFilter: true
+
+    strip-identity-headers:        # verwijdert identity-headers die een client zelf meestuurt (IAM-02)
+      headers:
+        customRequestHeaders:      # een lege waarde verwijdert de header
+          X-Authentik-Username: ""
+          X-Authentik-Groups: ""
+          X-Authentik-Email: ""
+          X-Authentik-Name: ""
+          X-Authentik-Uid: ""
+          X-Authentik-Jwt: ""
+          X-Authentik-Meta-App: ""
+          X-Authentik-Meta-Provider: ""
+
+    authentik-forward:             # forward auth naar de embedded outpost op media01
+      forwardAuth:
+        address: "http://10.20.27.152:9000/outpost.goauthentik.io/auth/traefik"
+        trustForwardHeader: true
+        authResponseHeaders:       # alleen niet-gevoelige identity-informatie doorgeven (p6.9)
+          - X-authentik-username
+          - X-authentik-groups
+          - X-authentik-name
+          - X-authentik-meta-app
+          - X-authentik-meta-provider
+          # bewust niet: X-authentik-email en X-authentik-uid (zie stap 8, adminapp)
