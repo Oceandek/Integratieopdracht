@@ -49,4 +49,12 @@ _In te vullen in stap 17._
 
 ## Tailscale-adressen
 
-_In te vullen in stap 23._
+Elke VM is een eigen Tailscale-node met een tag (stap 23). De 100.x-adressen komen uit de CGNAT-reeks van Tailscale; het zijn geen publieke adressen. MagicDNS-namen eindigen op `.tail7a7787.ts.net`.
+
+| VM | Tailscale-IP | Tag | Subnetroutes | Exit node | Key expiry |
+|---|---|---|---|---|---|
+| edge01 | 100.126.61.51 | `tag:edge` | geen | nee | uit |
+| media01 | 100.99.233.108 | `tag:media` | geen | nee | uit |
+| game01 | 100.102.206.95 | `tag:game` | geen | nee | uit |
+
+Controle (19/11/2026, per VM): `tailscale ip -4`; `tailscale debug prefs` toont `"AdvertiseRoutes": null`, `"ExitNodeID": ""`, `"RouteAll": false` en `"CorpDNS": false`; `tailscale status --json | jq .Self.Tags` toont de tag; `.Self.KeyExpiry` is leeg (expiry uit).
