@@ -49,6 +49,42 @@ sudo cat /home/<S2>/.ssh/authorized_keys | ssh-keygen -lf -                     
 
 Vanaf de laptop moeten `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` allebei `Permission denied (publickey)` geven (`MGT-01`).
 
+## 2. Docker (stap 13)
+
+Na de baseline, op elke VM. Het script `scripts/install-docker.sh` installeert Docker uit de **officiële apt-repository van Docker** (niet het Debian-pakket `docker.io`), zie ADR 0002:
+
+1. de GPG-sleutel van Docker in `/etc/apt/keyrings/docker.asc` en de repo in `/etc/apt/sources.list.d/docker.list`;
+2. `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin` en `docker-compose-plugin`;
+3. logrotatie in `/etc/docker/daemon.json`: log-driver `local`, maximaal 3 bestanden van 10 MB per container. Zonder limiet kunnen containerlogs de kleine disks (8, 24 en 12 GiB) vullen.
+
+Niemand zit in de groep `docker`: lid zijn van die groep is gelijk aan root. Docker bedien je altijd met `sudo docker ...` (ADR 0002).
+
+### Uitvoeren (vanaf de laptop van S1, in de repomap)
+
+```text
+scp scripts/install-docker.sh <vm>:/tmp/
+ssh -t <vm> "sed -i 's/\r$//' /tmp/install-docker.sh && sudo bash /tmp/install-docker.sh"
+```
+
+Het script eindigt met `OK docker <vm>`.
+
+### Versies (19/11/2026)
+
+| VM | Docker Engine | Compose-plugin |
+|---|---|---|
+| edge01, media01, game01 | 29.10.0 (`5:29.10.0-1~debian.13~trixie`) | v5.8.0 |
+
+"Compose v2" in de opdracht is de plugin-generatie (`docker compose` in plaats van het oude losse `docker-compose`). v5.8.0 is de huidige versie van datzelfde plugin.
+
+### Controles
+
+```bash
+docker --version; docker compose version
+cat /etc/docker/daemon.json                               # log-driver local, 10m, 3
+getent group docker                                       # geen leden
+sudo docker run --rm hello-world | grep 'Hello from Docker' && sudo docker image rm hello-world
+```
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
