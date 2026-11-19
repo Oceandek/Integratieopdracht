@@ -14,8 +14,8 @@ Groepsblok: `10.20.27.150` - `10.20.27.159`, labnetwerk `10.20.0.0/16`.
 
 | Student | Rol | Bijdrage |
 |---|---|---|
-| `<naam S1>` | netwerk en infrastructuur, VPN, Minecraft, wereldkaart | [bijdrage](docs/process/) |
-| `<naam S2>` | Traefik, Authentik, Jellyfin, adminapp, uitnodigingspagina | [bijdrage](docs/process/) |
+| Ocean Dekeyser (S1, `Oceandek`) | netwerk en infrastructuur (Proxmox, VM's, IP-plan, nftables), VPN (Tailscale-beheerder), DNS, Minecraft, wereldkaart | [bijdrage](docs/process/bijdrage-ocean.md) |
+| Nicolas Hongerloot (S2, `nicolashongerloot`) | platform en identity: Traefik, Authentik (uitnodigingen, groepen, OIDC, forward auth, TOTP), Jellyfin, adminapp, uitnodigingspagina; Tailscale-reservebeheerder (Admin) | [bijdrage](docs/process/bijdrage-nicolas.md) |
 
 ## Waar vind je wat?
 
