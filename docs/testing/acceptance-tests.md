@@ -38,7 +38,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 
 | ID | Type | Eigenaar | Datum | Uitvoerder | Identiteit/toestel | Preconditie | Actie | Verwacht | Werkelijk | Status | Bewijs | Issue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `PVE-01` | resource | S1 | | | | | | | | | | |
+| `PVE-01` | resource | S1 | 20/11/2026 | Ocean | `root@pam` in de Proxmox-shell (GUI), `T-IT1` via NetBird | 3 VM's draaien, baseline + Docker + Tailscale, nog geen containers (eerste meting) | `qm config 101/102/103` (cores, memory, balloon, scsi0), `pvesm status`, `df -h /`, `zfs get volsize,refreservation,used` | samen 5 vCPU en 10,5 GiB RAM, ballooning uit, disks 8/24/12 GiB, minstens 15 GB vrij (p4.1) | 5 vCPU; 1536 + 5632 + 3584 MB = 10,5 GiB; `balloon: 0` 3/3; disks 8/24/12 GiB; `local-zfs` 6,6 GiB gebruikt en 60,4 GiB vrij (storage is `sparse`, zie resource-budget.md); `/` 61 GiB vrij | PASS | uitvoer hieronder (PVE-01, 20/11); screenshot buiten de repo | #46 |
 | `SEC-01` | negatief | S1 | | | | | | | | | | |
 | `SEC-02` | negatief | S1 | | | | | | | | | | |
 | `MGT-01` | positief | S1 | 19/11/2026 | Ocean | `ocean` met eigen ed25519-sleutel, `T-IT1` via NetBird | baseline van stap 11 op de 3 VM's; nog geen nftables (eerste uitvoering, opnieuw na stap 19) | `ssh <vm> hostname` voor edge01, media01, game01; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` | met sleutel: login lukt; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname; wachtwoord 3/3 geweigerd; root 3/3 geweigerd; `sudo` vraagt een wachtwoord | PASS | uitvoer hieronder (MGT-01, 19/11) | #13 |
@@ -85,4 +85,21 @@ $ ssh edge01 'sudo sshd -T' | grep -E '^(permitrootlogin|passwordauthentication|
 permitrootlogin no
 passwordauthentication no
 allowgroups sshadmins                                    (media01 en game01: idem)
+```
+
+### PVE-01 (20/11/2026, Ocean, Proxmox-shell)
+
+```text
+# for id in 101 102 103; do qm config $id | grep -E '^(name|cores|memory|balloon|scsi0)'; done
+edge01   cores 1  memory 1536  balloon 0  scsi0 local-zfs:vm-101-disk-0,discard=on,size=8G
+media01  cores 2  memory 5632  balloon 0  scsi0 local-zfs:vm-102-disk-0,discard=on,size=24G
+game01   cores 2  memory 3584  balloon 0  scsi0 local-zfs:vm-103-disk-0,discard=on,size=12G
+# pvesm status
+local-zfs  zfspool  active  Total 70345132 KiB  Used 6963936 KiB  Available 63381196 KiB  9.90%
+# df -h /
+rpool/ROOT/pve-1  66G  4.6G  61G  8% /
+# zfs get volsize,refreservation,used rpool/data/vm-10{1,2,3}-disk-0
+vm-101-disk-0  volsize 8G   refreservation none  used 1.80G
+vm-102-disk-0  volsize 24G  refreservation none  used 2.06G
+vm-103-disk-0  volsize 12G  refreservation none  used 1.87G
 ```
