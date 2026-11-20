@@ -85,6 +85,45 @@ getent group docker                                       # geen leden
 sudo docker run --rm hello-world | grep 'Hello from Docker' && sudo docker image rm hello-world
 ```
 
+## 3. Deployment vanaf Git (stap 14)
+
+De configuratie (Compose-bestanden, Traefik-config, scripts) komt op elke VM uit Git, in `/opt/pixelpeak`. De secrets (`.env`) staan alleen op de VM, naast `compose.yml`, nooit in Git (p6.2, p10). Zo kan je altijd aantonen welke versie er draait: `sudo git -C /opt/pixelpeak log --oneline -1`.
+
+### Deploy key per VM (read-only)
+
+Op elke VM een eigen sleutel zonder passphrase, alleen voor root:
+
+```bash
+sudo install -d -m 700 /root/.ssh
+sudo ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/pixelpeak_deploy -C deploy-<vm>
+sudo cat /root/.ssh/pixelpeak_deploy.pub
+```
+
+Op GitHub: repo → Settings → Deploy keys → Add, met titel `deploy-<vm>` en **zonder** write access. Een VM kan de repo dus lezen maar nooit iets pushen: wie een VM overneemt, kan de code in Git niet aanpassen.
+
+### Clonen (`scripts/pp-clone.sh`, eenmalig per VM)
+
+Git praat met GitHub via SSH over **poort 443** (`ssh.github.com`). Vanaf edge01 gaf poort 22 naar GitHub na een paar verbindingen een timeout; poort 443 bleef werken. De host key van GitHub wordt alleen aanvaard als de fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` is (docs.github.com, "GitHub's SSH key fingerprints"). Het script doet:
+
+```bash
+ssh-keyscan -t ed25519 -p 443 ssh.github.com > /tmp/github.key   # fingerprint controleren met ssh-keygen -lf
+cat /tmp/github.key >> /root/.ssh/known_hosts
+printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  IdentityFile /root/.ssh/pixelpeak_deploy\n' > /root/.ssh/config
+git clone git@github.com:Oceandek/Integratieopdracht.git /opt/pixelpeak
+install -m 755 /opt/pixelpeak/scripts/pp-deploy.sh /usr/local/bin/pp-deploy
+```
+
+### Een branch testen vóór de merge (`pp-deploy`)
+
+```text
+laptop: wijzigen in je branch -> push
+VM:     sudo pp-deploy <branch>        # /opt/pixelpeak op die branch, dan testen
+GitHub: PR -> review -> merge
+VM:     sudo pp-deploy main            # terug op main
+```
+
+Zo test je een wijziging op de echte VM voor ze op `main` komt, en draait na de merge altijd `main`. Zet een VM na je test terug op `main` voor de ander er een eigen branch op zet.
+
 ## 5. Tailscale (stap 23)
 
 Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
