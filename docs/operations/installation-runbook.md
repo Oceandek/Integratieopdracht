@@ -85,6 +85,44 @@ getent group docker                                       # geen leden
 sudo docker run --rm hello-world | grep 'Hello from Docker' && sudo docker image rm hello-world
 ```
 
+## 5. Tailscale (stap 23)
+
+Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
+
+### Uitvoeren (op elke VM, met de eigen naam en tag)
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --hostname=edge01 --advertise-tags=tag:edge --accept-dns=false --accept-routes=false
+# media01: --hostname=media01 --advertise-tags=tag:media
+# game01:  --hostname=game01  --advertise-tags=tag:game
+```
+
+Open de login-URL in de browser als beheerder van de tailnet. Neem er geen screenshot van: de link geeft toegang tot de tailnet (p10).
+
+- `--advertise-tags`: de VM is van de tailnet, niet van een persoon. De policy werkt met tags (`tag:edge`, `tag:media`, `tag:game`).
+- `--accept-dns=false`: de VM's houden hun eigen resolver (`10.20.0.1`). MagicDNS en later Split DNS zijn voor de toestellen van de gebruikers, niet voor de servers.
+- `--accept-routes=false`: de VM's gebruiken geen routes van andere nodes. Er zijn ook geen subnetroutes en geen exit node (ADR 0004, p6.4).
+
+Daarna in de admin console → Machines: elke VM toont zijn tag en **Expiry disabled**. Bij een getagde node zet Tailscale key expiry zelf uit; staat er toch een vervaldatum, kies dan **Disable key expiry**. Anders vervalt de sleutel van de node na een tijd en valt de VM zonder waarschuwing uit de tailnet.
+
+Alleen op **edge01**: diensten (Traefik, CoreDNS) moeten aan het Tailscale-IP kunnen binden, ook als `tailscaled` na een herstart pas na Docker klaar is:
+
+```bash
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-pixelpeak.conf
+sudo sysctl --system | grep nonlocal       # net.ipv4.ip_nonlocal_bind = 1
+```
+
+### Controles
+
+```bash
+tailscale ip -4                                         # het 100.x-adres uit docs/network/ip-plan.md
+tailscale debug prefs | grep -E '"(AdvertiseRoutes|ExitNodeID|RouteAll|CorpDNS)"'   # null / "" / false / false
+tailscale status --json | jq -c '.Self.Tags'            # ["tag:edge"] (of media, game)
+tailscale status --json | jq -r '.Self.KeyExpiry // "uit"'                         # uit
+cat /proc/sys/net/ipv4/ip_nonlocal_bind                 # edge01: 1, andere VM's: 0
+```
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
