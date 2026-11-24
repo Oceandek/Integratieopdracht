@@ -1,0 +1,14 @@
+; Antwoorden voor vragen op het Tailscale-adres van edge01 (Split DNS, stap 26).
+; edge01 = 100.126.61.51, game01 = 100.102.206.95 (zie docs/network/ip-plan.md)
+; Na een wijziging: serienummer ophogen (JJJJMMDDnn), CoreDNS laadt de zone dan zelf opnieuw.
+$ORIGIN pixelpeak.test.
+$TTL 60
+@          IN SOA ns.pixelpeak.test. admin.pixelpeak.test. 2026112401 3600 600 86400 60
+@          IN NS  ns.pixelpeak.test.
+ns         IN A   100.126.61.51
+jellyfin   IN A   100.126.61.51
+auth       IN A   100.126.61.51
+admin      IN A   100.126.61.51
+join       IN A   100.126.61.51
+map        IN A   100.126.61.51
+minecraft  IN A   100.102.206.95
