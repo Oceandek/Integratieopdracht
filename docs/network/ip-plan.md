@@ -45,7 +45,15 @@ Beslissing: niet gewijzigd en als afwijking gedocumenteerd; `.150` blijft vrij. 
 
 ## IT-toestellen (bron-IP's voor SSH)
 
-_In te vullen in stap 17._
+Met dit bron-IP komen onze laptops via NetBird in het lab aan. Alleen dit adres mag straks SSH doen naar de VM's (F11, nftables in stap 18-19). Het is een labadres, geen publiek IP.
+
+| Toestel | Student | Bron-IP in het lab | Hoe bepaald |
+|---|---|---|---|
+| `T-IT1` | Ocean (S1) | `10.21.2.100` | `echo $SSH_CLIENT` na login op edge01 (24/11/2026) |
+| `T-PT` | Nicolas (S2) | `10.21.2.100` | sshd-log op de 3 VM's bij zijn eerste login (stap 12, 24/11/2026): `Accepted publickey for nicolas from 10.21.2.100` |
+
+- **Allebei hetzelfde adres.** NetBird zet het verkeer van alle gebruikers om naar één adres (NAT). Andere NetBird-gebruikers, ook van andere groepen, komen dus waarschijnlijk met hetzelfde IP binnen. Een regel op bron-IP onderscheidt ons dus niet van hen. Zie risico R07 in `docs/testing/risk-register.md`.
+- **Controle:** `10.21.2.100` is niet `10.20.27.6` (de Proxmox-host, `T-LAB`) en ligt niet in ons blok `10.20.27.150-159`. Onze laptops komen dus niet via de Proxmox-host binnen, en een SSH-poging vanaf `T-LAB` moet straks geweigerd worden (`SEC-02`).
 
 ## Tailscale-adressen
 
