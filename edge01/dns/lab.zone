@@ -1,0 +1,13 @@
+; Antwoorden voor vragen op het labadres van edge01 (10.20.27.151).
+; Na een wijziging: serienummer ophogen (JJJJMMDDnn), CoreDNS laadt de zone dan zelf opnieuw.
+$ORIGIN pixelpeak.test.
+$TTL 60
+@          IN SOA ns.pixelpeak.test. admin.pixelpeak.test. 2026112401 3600 600 86400 60
+@          IN NS  ns.pixelpeak.test.
+ns         IN A   10.20.27.151
+jellyfin   IN A   10.20.27.151
+auth       IN A   10.20.27.151
+admin      IN A   10.20.27.151
+join       IN A   10.20.27.151
+map        IN A   10.20.27.151
+minecraft  IN A   10.20.27.153

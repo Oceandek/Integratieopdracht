@@ -124,6 +124,47 @@ VM:     sudo pp-deploy main            # terug op main
 
 Zo test je een wijziging op de echte VM voor ze op `main` komt, en draait na de merge altijd `main`. Zet een VM na je test terug op `main` voor de ander er een eigen branch op zet.
 
+## 4. Firewall (stap 18)
+
+Eén eigen tabel `inet hostfw` per VM, uit `<vm>/nftables.conf` in Git (ADR 0003). De tabellen van Docker en Tailscale blijven ongemoeid: nooit `nft flush ruleset`.
+
+### Installeren (per VM, met de SSH-sessie open)
+
+```bash
+B=<branch of main>
+sudo git -C /opt/pixelpeak fetch -q
+sudo git -C /opt/pixelpeak show origin/$B:$(hostname)/nftables.conf | sudo tee /etc/nftables.conf >/dev/null
+sudo nft -c -f /etc/nftables.conf && echo "syntax OK"
+# Debian doet bij een stop 'nft flush ruleset' en wist dan ook Docker en Tailscale. Daarom deze override:
+sudo mkdir -p /etc/systemd/system/nftables.service.d
+printf '[Service]\nExecStop=\nExecStop=-/usr/sbin/nft delete table inet hostfw\nExecReload=\nExecReload=/usr/sbin/nft -f /etc/nftables.conf\n' \
+  | sudo tee /etc/systemd/system/nftables.service.d/pixelpeak.conf >/dev/null
+sudo systemctl daemon-reload
+# Vangnet: na 3 minuten is onze tabel weer weg, tenzij je de timer stopt
+sudo systemd-run -q --on-active=180 --unit=fw-vangnet /usr/sbin/nft delete table inet hostfw
+sudo systemctl enable --now nftables && sudo systemctl restart nftables
+```
+
+### Veiligheidsprocedure
+
+1. Laat de SSH-sessie waarin je de firewall aanzet open.
+2. Open vanaf de laptop een **nieuwe** SSH-sessie naar de VM. Lukt die, dan pas: `sudo systemctl stop fw-vangnet.timer`.
+3. Lukt ze niet: niets doen, na 3 minuten verwijdert de timer de tabel en kan je weer binnen. Zoek dan de fout in `nftables.conf`.
+4. Laatste redmiddel: de console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`.
+
+### Een regel aanpassen
+
+`<vm>/nftables.conf` aanpassen in een branch, pushen, op de VM installeren zoals hierboven (met de timer) en `sudo systemctl reload nftables`.
+
+### Controles
+
+```bash
+sudo nft list table inet hostfw          # onze regels en tellers
+sudo nft list tables                     # ook 'ip filter' en 'ip nat' van Docker staan er nog
+sudo systemctl restart docker && sudo docker run --rm hello-world | grep Hello
+journalctl -k | grep hostfw-in-drop      # geweigerde pakketten (max. 10 per minuut gelogd)
+```
+
 ## 5. Tailscale (stap 23)
 
 Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
@@ -161,6 +202,37 @@ tailscale status --json | jq -c '.Self.Tags'            # ["tag:edge"] (of media
 tailscale status --json | jq -r '.Self.KeyExpiry // "uit"'                         # uit
 cat /proc/sys/net/ipv4/ip_nonlocal_bind                 # edge01: 1, andere VM's: 0
 ```
+
+## 6. DNS (stap 25 en 26)
+
+CoreDNS op edge01 met split-horizon (ADR 0005): op `10.20.27.151` antwoorden uit `edge01/dns/lab.zone`, op het Tailscale-adres uit `edge01/dns/tailnet.zone`.
+
+### Starten (op edge01)
+
+```bash
+cd /opt/pixelpeak/edge01
+echo "EDGE_TS_IP=$(tailscale ip -4)" | sudo tee .env >/dev/null && sudo chmod 600 .env
+sudo docker compose up -d dns
+sudo docker compose logs dns | tail     # "pixelpeak.test.:53 on 10.20.27.151" en "... on 100.126.61.51"
+```
+
+### Een naam toevoegen of wijzigen
+
+Pas **beide** zonebestanden aan en verhoog het serienummer in de SOA (`JJJJMMDDnn`). CoreDNS laadt een zone met een nieuw serienummer zelf opnieuw. Een wijziging aan de Corefile vraagt `sudo docker compose restart dns`.
+
+### Split DNS (Tailscale-console)
+
+DNS → Nameservers → Add nameserver → Custom → `100.126.61.51` → Restrict to domain `pixelpeak.test`. MagicDNS aan. Details en valkuilen: `docs/access/tailscale-policy.md`.
+
+### Controles
+
+```bash
+dig @10.20.27.151 jellyfin.pixelpeak.test +short     # 10.20.27.151
+dig @100.126.61.51 jellyfin.pixelpeak.test +short    # 100.126.61.51
+dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
+```
+
+Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
 
 ## 8. media01 (stap 31)
 
@@ -227,6 +299,12 @@ Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{ht
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
 
+### edge01
+
+| Image | Tag | Waarom deze versie | Gecontroleerd op |
+|---|---|---|---|
+| `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
+
 ### media01
 
 | Image | Tag | Waarom deze versie | Gecontroleerd op |
@@ -247,3 +325,4 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Jellyfin | `curl` naar `/health` | in `compose.yml` (de image bevat zelf ook een healthcheck en `curl`) |
 | adminapp | Python `urllib` naar `/healthz` | in `compose.yml` (de Python-image heeft geen healthcheck) |
 | join-pagina | `wget --spider` naar `/` | in `compose.yml` (de nginx-image heeft geen healthcheck) |
+| CoreDNS (`edge01`) | geen | de image heeft geen shell en geen `curl`, dus een `healthcheck` in compose kan niets uitvoeren. We controleren met `dig` (zie sectie 6); `restart: unless-stopped` start hem opnieuw als het proces stopt. |
