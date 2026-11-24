@@ -234,6 +234,67 @@ dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
 
 Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
 
+## 8. media01 (stap 31)
+
+Voorwaarden: baseline, Docker, deployment (sectie 1-3) en de firewall (stap 18-19): de backendpoorten mogen pas open als alleen edge01 ze bereikt.
+
+### Code, mappen en testmedia
+
+```bash
+sudo pp-deploy <branch of main> && cd /opt/pixelpeak/media01
+sudo mkdir -p authentik/data authentik/custom-templates
+sudo chown -R 1000:1000 authentik/data authentik/custom-templates   # Authentik draait als uid 1000
+sudo mkdir -p "/srv/media/films/Brementown Musicians (1935)"
+sudo curl -L -o "/srv/media/films/Brementown Musicians (1935)/Brementown Musicians (1935).mp4" "https://archive.org/download/pdcartooncollection/Brementown%20Musicians%20UB%20Iwerks%20ComiColor.mp4"
+sudo sha256sum /srv/media/films/*/*.mp4      # moet gelijk zijn aan de waarde in media01/README.md
+du -sh /srv/media                            # ruim onder 1 GB (p6.8)
+```
+
+De `curl`-regel bewust op één regel: een regelbreuk bij het plakken kan een deel van een commando doen wegvallen.
+
+### `.env` aanmaken (alleen op de VM, nooit in Git)
+
+```bash
+sudo cp .env.example .env && sudo chmod 600 .env
+sudo sed -i "s|^PG_PASS=.*|PG_PASS=$(openssl rand -base64 36 | tr -d '\n/+=')|" .env
+sudo sed -i "s|^AUTHENTIK_SECRET_KEY=.*|AUTHENTIK_SECRET_KEY=$(openssl rand -base64 60 | tr -d '\n')|" .env
+sudo grep -c CHANGE_ME .env                  # 0: beide secrets ingevuld, zonder ze te tonen
+ls -l .env                                   # -rw------- root root
+sudo git -C /opt/pixelpeak status --short    # leeg: .env wordt door .gitignore genegeerd
+```
+
+| Variabele | Inhoud |
+|---|---|
+| `PG_DB`, `PG_USER` | naam van de database en de gebruiker (`authentik`), uit `.env.example` |
+| `PG_PASS` | willekeurig wachtwoord van PostgreSQL, gemaakt met `openssl rand` |
+| `AUTHENTIK_SECRET_KEY` | willekeurige sleutel van Authentik, gemaakt met `openssl rand`; nooit meer wijzigen, anders zijn sessies en tokens ongeldig |
+| `AUTHENTIK_TAG`, `JELLYFIN_TAG` | vaste versies (zie Versietabel), al ingevuld in `.env.example` |
+
+Toon de inhoud van `.env` nooit (geen `cat .env`, niet in een screenshot, p10).
+
+### Starten
+
+```bash
+sudo docker compose config --quiet && echo "compose OK"
+sudo docker compose up -d
+```
+
+De eerste keer duurt het downloaden van de images lang (24/11/2026: Authentik ± 9 minuten, Jellyfin ± 7 minuten). Daarna doet Authentik bij de eerste start de database-migraties en blueprints: tot die klaar zijn geeft poort 9000 een `503`. Wacht tot `docker compose ps` alles als `healthy` toont.
+
+### Controles
+
+```bash
+sudo docker compose ps                                         # 6 containers healthy
+sudo ss -tlnp | grep -E ':(9000|8096|8080|8081|5432) '         # alleen 10.20.27.152, geen 5432, geen 0.0.0.0
+sudo docker network inspect pixelpeak-media_db -f '{{.Internal}} {{range .Containers}}{{.Name}} {{end}}'
+#   true + alleen postgresql, server, worker
+sudo docker stats --no-stream                                  # ruim onder de mem_limits
+```
+
+Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{http_code}\n" http://10.20.27.152:$p/; done` geeft `9000 302`, `8096 302`, `8080 200`, `8081 200`. Vanaf een laptop geeft `Test-NetConnection 10.20.27.152 -Port 8096` `False` (firewall).
+
+**Na de eerste start:** Authentik staat op `/setup`. Wie die pagina als eerste opent, kiest het wachtwoord van `akadmin`. Doe de initial setup (stap 35) voor Traefik de route `auth.pixelpeak.test` opent (stap 32).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
