@@ -124,6 +124,47 @@ VM:     sudo pp-deploy main            # terug op main
 
 Zo test je een wijziging op de echte VM voor ze op `main` komt, en draait na de merge altijd `main`. Zet een VM na je test terug op `main` voor de ander er een eigen branch op zet.
 
+## 4. Firewall (stap 18)
+
+Eén eigen tabel `inet hostfw` per VM, uit `<vm>/nftables.conf` in Git (ADR 0003). De tabellen van Docker en Tailscale blijven ongemoeid: nooit `nft flush ruleset`.
+
+### Installeren (per VM, met de SSH-sessie open)
+
+```bash
+B=<branch of main>
+sudo git -C /opt/pixelpeak fetch -q
+sudo git -C /opt/pixelpeak show origin/$B:$(hostname)/nftables.conf | sudo tee /etc/nftables.conf >/dev/null
+sudo nft -c -f /etc/nftables.conf && echo "syntax OK"
+# Debian doet bij een stop 'nft flush ruleset' en wist dan ook Docker en Tailscale. Daarom deze override:
+sudo mkdir -p /etc/systemd/system/nftables.service.d
+printf '[Service]\nExecStop=\nExecStop=-/usr/sbin/nft delete table inet hostfw\nExecReload=\nExecReload=/usr/sbin/nft -f /etc/nftables.conf\n' \
+  | sudo tee /etc/systemd/system/nftables.service.d/pixelpeak.conf >/dev/null
+sudo systemctl daemon-reload
+# Vangnet: na 3 minuten is onze tabel weer weg, tenzij je de timer stopt
+sudo systemd-run -q --on-active=180 --unit=fw-vangnet /usr/sbin/nft delete table inet hostfw
+sudo systemctl enable --now nftables && sudo systemctl restart nftables
+```
+
+### Veiligheidsprocedure
+
+1. Laat de SSH-sessie waarin je de firewall aanzet open.
+2. Open vanaf de laptop een **nieuwe** SSH-sessie naar de VM. Lukt die, dan pas: `sudo systemctl stop fw-vangnet.timer`.
+3. Lukt ze niet: niets doen, na 3 minuten verwijdert de timer de tabel en kan je weer binnen. Zoek dan de fout in `nftables.conf`.
+4. Laatste redmiddel: de console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`.
+
+### Een regel aanpassen
+
+`<vm>/nftables.conf` aanpassen in een branch, pushen, op de VM installeren zoals hierboven (met de timer) en `sudo systemctl reload nftables`.
+
+### Controles
+
+```bash
+sudo nft list table inet hostfw          # onze regels en tellers
+sudo nft list tables                     # ook 'ip filter' en 'ip nat' van Docker staan er nog
+sudo systemctl restart docker && sudo docker run --rm hello-world | grep Hello
+journalctl -k | grep hostfw-in-drop      # geweigerde pakketten (max. 10 per minuut gelogd)
+```
+
 ## 5. Tailscale (stap 23)
 
 Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
