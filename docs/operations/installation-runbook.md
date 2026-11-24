@@ -49,9 +49,200 @@ sudo cat /home/<S2>/.ssh/authorized_keys | ssh-keygen -lf -                     
 
 Vanaf de laptop moeten `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` allebei `Permission denied (publickey)` geven (`MGT-01`).
 
+## 2. Docker (stap 13)
+
+Na de baseline, op elke VM. Het script `scripts/install-docker.sh` installeert Docker uit de **officiële apt-repository van Docker** (niet het Debian-pakket `docker.io`), zie ADR 0002:
+
+1. de GPG-sleutel van Docker in `/etc/apt/keyrings/docker.asc` en de repo in `/etc/apt/sources.list.d/docker.list`;
+2. `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin` en `docker-compose-plugin`;
+3. logrotatie in `/etc/docker/daemon.json`: log-driver `local`, maximaal 3 bestanden van 10 MB per container. Zonder limiet kunnen containerlogs de kleine disks (8, 24 en 12 GiB) vullen.
+
+Niemand zit in de groep `docker`: lid zijn van die groep is gelijk aan root. Docker bedien je altijd met `sudo docker ...` (ADR 0002).
+
+### Uitvoeren (vanaf de laptop van S1, in de repomap)
+
+```text
+scp scripts/install-docker.sh <vm>:/tmp/
+ssh -t <vm> "sed -i 's/\r$//' /tmp/install-docker.sh && sudo bash /tmp/install-docker.sh"
+```
+
+Het script eindigt met `OK docker <vm>`.
+
+### Versies (19/11/2026)
+
+| VM | Docker Engine | Compose-plugin |
+|---|---|---|
+| edge01, media01, game01 | 29.10.0 (`5:29.10.0-1~debian.13~trixie`) | v5.8.0 |
+
+"Compose v2" in de opdracht is de plugin-generatie (`docker compose` in plaats van het oude losse `docker-compose`). v5.8.0 is de huidige versie van datzelfde plugin.
+
+### Controles
+
+```bash
+docker --version; docker compose version
+cat /etc/docker/daemon.json                               # log-driver local, 10m, 3
+getent group docker                                       # geen leden
+sudo docker run --rm hello-world | grep 'Hello from Docker' && sudo docker image rm hello-world
+```
+
+## 3. Deployment vanaf Git (stap 14)
+
+De configuratie (Compose-bestanden, Traefik-config, scripts) komt op elke VM uit Git, in `/opt/pixelpeak`. De secrets (`.env`) staan alleen op de VM, naast `compose.yml`, nooit in Git (p6.2, p10). Zo kan je altijd aantonen welke versie er draait: `sudo git -C /opt/pixelpeak log --oneline -1`.
+
+### Deploy key per VM (read-only)
+
+Op elke VM een eigen sleutel zonder passphrase, alleen voor root:
+
+```bash
+sudo install -d -m 700 /root/.ssh
+sudo ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/pixelpeak_deploy -C deploy-<vm>
+sudo cat /root/.ssh/pixelpeak_deploy.pub
+```
+
+Op GitHub: repo → Settings → Deploy keys → Add, met titel `deploy-<vm>` en **zonder** write access. Een VM kan de repo dus lezen maar nooit iets pushen: wie een VM overneemt, kan de code in Git niet aanpassen.
+
+### Clonen (`scripts/pp-clone.sh`, eenmalig per VM)
+
+Git praat met GitHub via SSH over **poort 443** (`ssh.github.com`). Vanaf edge01 gaf poort 22 naar GitHub na een paar verbindingen een timeout; poort 443 bleef werken. De host key van GitHub wordt alleen aanvaard als de fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` is (docs.github.com, "GitHub's SSH key fingerprints"). Het script doet:
+
+```bash
+ssh-keyscan -t ed25519 -p 443 ssh.github.com > /tmp/github.key   # fingerprint controleren met ssh-keygen -lf
+cat /tmp/github.key >> /root/.ssh/known_hosts
+printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  IdentityFile /root/.ssh/pixelpeak_deploy\n' > /root/.ssh/config
+git clone git@github.com:Oceandek/Integratieopdracht.git /opt/pixelpeak
+install -m 755 /opt/pixelpeak/scripts/pp-deploy.sh /usr/local/bin/pp-deploy
+```
+
+### Een branch testen vóór de merge (`pp-deploy`)
+
+```text
+laptop: wijzigen in je branch -> push
+VM:     sudo pp-deploy <branch>        # /opt/pixelpeak op die branch, dan testen
+GitHub: PR -> review -> merge
+VM:     sudo pp-deploy main            # terug op main
+```
+
+Zo test je een wijziging op de echte VM voor ze op `main` komt, en draait na de merge altijd `main`. Zet een VM na je test terug op `main` voor de ander er een eigen branch op zet.
+
+## 4. Firewall (stap 18)
+
+Eén eigen tabel `inet hostfw` per VM, uit `<vm>/nftables.conf` in Git (ADR 0003). De tabellen van Docker en Tailscale blijven ongemoeid: nooit `nft flush ruleset`.
+
+### Installeren (per VM, met de SSH-sessie open)
+
+```bash
+B=<branch of main>
+sudo git -C /opt/pixelpeak fetch -q
+sudo git -C /opt/pixelpeak show origin/$B:$(hostname)/nftables.conf | sudo tee /etc/nftables.conf >/dev/null
+sudo nft -c -f /etc/nftables.conf && echo "syntax OK"
+# Debian doet bij een stop 'nft flush ruleset' en wist dan ook Docker en Tailscale. Daarom deze override:
+sudo mkdir -p /etc/systemd/system/nftables.service.d
+printf '[Service]\nExecStop=\nExecStop=-/usr/sbin/nft delete table inet hostfw\nExecReload=\nExecReload=/usr/sbin/nft -f /etc/nftables.conf\n' \
+  | sudo tee /etc/systemd/system/nftables.service.d/pixelpeak.conf >/dev/null
+sudo systemctl daemon-reload
+# Vangnet: na 3 minuten is onze tabel weer weg, tenzij je de timer stopt
+sudo systemd-run -q --on-active=180 --unit=fw-vangnet /usr/sbin/nft delete table inet hostfw
+sudo systemctl enable --now nftables && sudo systemctl restart nftables
+```
+
+### Veiligheidsprocedure
+
+1. Laat de SSH-sessie waarin je de firewall aanzet open.
+2. Open vanaf de laptop een **nieuwe** SSH-sessie naar de VM. Lukt die, dan pas: `sudo systemctl stop fw-vangnet.timer`.
+3. Lukt ze niet: niets doen, na 3 minuten verwijdert de timer de tabel en kan je weer binnen. Zoek dan de fout in `nftables.conf`.
+4. Laatste redmiddel: de console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`.
+
+### Een regel aanpassen
+
+`<vm>/nftables.conf` aanpassen in een branch, pushen, op de VM installeren zoals hierboven (met de timer) en `sudo systemctl reload nftables`.
+
+### Controles
+
+```bash
+sudo nft list table inet hostfw          # onze regels en tellers
+sudo nft list tables                     # ook 'ip filter' en 'ip nat' van Docker staan er nog
+sudo systemctl restart docker && sudo docker run --rm hello-world | grep Hello
+journalctl -k | grep hostfw-in-drop      # geweigerde pakketten (max. 10 per minuut gelogd)
+```
+
+## 5. Tailscale (stap 23)
+
+Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
+
+### Uitvoeren (op elke VM, met de eigen naam en tag)
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --hostname=edge01 --advertise-tags=tag:edge --accept-dns=false --accept-routes=false
+# media01: --hostname=media01 --advertise-tags=tag:media
+# game01:  --hostname=game01  --advertise-tags=tag:game
+```
+
+Open de login-URL in de browser als beheerder van de tailnet. Neem er geen screenshot van: de link geeft toegang tot de tailnet (p10).
+
+- `--advertise-tags`: de VM is van de tailnet, niet van een persoon. De policy werkt met tags (`tag:edge`, `tag:media`, `tag:game`).
+- `--accept-dns=false`: de VM's houden hun eigen resolver (`10.20.0.1`). MagicDNS en later Split DNS zijn voor de toestellen van de gebruikers, niet voor de servers.
+- `--accept-routes=false`: de VM's gebruiken geen routes van andere nodes. Er zijn ook geen subnetroutes en geen exit node (ADR 0004, p6.4).
+
+Daarna in de admin console → Machines: elke VM toont zijn tag en **Expiry disabled**. Bij een getagde node zet Tailscale key expiry zelf uit; staat er toch een vervaldatum, kies dan **Disable key expiry**. Anders vervalt de sleutel van de node na een tijd en valt de VM zonder waarschuwing uit de tailnet.
+
+Alleen op **edge01**: diensten (Traefik, CoreDNS) moeten aan het Tailscale-IP kunnen binden, ook als `tailscaled` na een herstart pas na Docker klaar is:
+
+```bash
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-pixelpeak.conf
+sudo sysctl --system | grep nonlocal       # net.ipv4.ip_nonlocal_bind = 1
+```
+
+### Controles
+
+```bash
+tailscale ip -4                                         # het 100.x-adres uit docs/network/ip-plan.md
+tailscale debug prefs | grep -E '"(AdvertiseRoutes|ExitNodeID|RouteAll|CorpDNS)"'   # null / "" / false / false
+tailscale status --json | jq -c '.Self.Tags'            # ["tag:edge"] (of media, game)
+tailscale status --json | jq -r '.Self.KeyExpiry // "uit"'                         # uit
+cat /proc/sys/net/ipv4/ip_nonlocal_bind                 # edge01: 1, andere VM's: 0
+```
+
+## 6. DNS (stap 25 en 26)
+
+CoreDNS op edge01 met split-horizon (ADR 0005): op `10.20.27.151` antwoorden uit `edge01/dns/lab.zone`, op het Tailscale-adres uit `edge01/dns/tailnet.zone`.
+
+### Starten (op edge01)
+
+```bash
+cd /opt/pixelpeak/edge01
+echo "EDGE_TS_IP=$(tailscale ip -4)" | sudo tee .env >/dev/null && sudo chmod 600 .env
+sudo docker compose up -d dns
+sudo docker compose logs dns | tail     # "pixelpeak.test.:53 on 10.20.27.151" en "... on 100.126.61.51"
+```
+
+### Een naam toevoegen of wijzigen
+
+Pas **beide** zonebestanden aan en verhoog het serienummer in de SOA (`JJJJMMDDnn`). CoreDNS laadt een zone met een nieuw serienummer zelf opnieuw. Een wijziging aan de Corefile vraagt `sudo docker compose restart dns`.
+
+### Split DNS (Tailscale-console)
+
+DNS → Nameservers → Add nameserver → Custom → `100.126.61.51` → Restrict to domain `pixelpeak.test`. MagicDNS aan. Details en valkuilen: `docs/access/tailscale-policy.md`.
+
+### Controles
+
+```bash
+dig @10.20.27.151 jellyfin.pixelpeak.test +short     # 10.20.27.151
+dig @100.126.61.51 jellyfin.pixelpeak.test +short    # 100.126.61.51
+dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
+```
+
+Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
+
+### edge01
+
+| Image | Tag | Waarom deze versie | Gecontroleerd op |
+|---|---|---|---|
+| `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
 
 ### media01
 
@@ -73,3 +264,4 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Jellyfin | `curl` naar `/health` | in `compose.yml` (de image bevat zelf ook een healthcheck en `curl`) |
 | adminapp | Python `urllib` naar `/healthz` | in `compose.yml` (de Python-image heeft geen healthcheck) |
 | join-pagina | `wget --spider` naar `/` | in `compose.yml` (de nginx-image heeft geen healthcheck) |
+| CoreDNS (`edge01`) | geen | de image heeft geen shell en geen `curl`, dus een `healthcheck` in compose kan niets uitvoeren. We controleren met `dig` (zie sectie 6); `restart: unless-stopped` start hem opnieuw als het proces stopt. |
