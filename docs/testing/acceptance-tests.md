@@ -46,7 +46,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `VPN-02` | positief | S1 | | | | | | | | | | |
 | `VPN-03` | negatief | S1 | | | | | | | | | | |
 | `VPN-04` | gelaagd | S2 | | | | | | | | | | |
-| `DNS-01` | positief | S1 | | | | | | | | | | |
+| `DNS-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan (`<S1_LOGIN>`, niet in `group:minecraft`); `ocean` op edge01 voor `dig` | CoreDNS draait op edge01 (stap 25); Split DNS `pixelpeak.test` naar `100.126.61.51` in de console (stap 26) | op `T-IT1`: `Resolve-DnsName <naam>.pixelpeak.test -Type A` voor jellyfin, map, minecraft, bestaatniet en `nslookup jellyfin.pixelpeak.test 10.20.27.151`; op edge01: `dig @10.20.27.151` en `dig @100.126.61.51` | via Tailscale: jellyfin en map `100.126.61.51`, minecraft `100.102.206.95`; via het lab: jellyfin `10.20.27.151`, minecraft `10.20.27.153`; onbekende naam `NXDOMAIN` | alles zoals verwacht. Eerst gaf een onbekende naam `SERVFAIL` (hosts-plugin), opgelost met zonebestanden (ADR 0005) | PASS | uitvoer hieronder (DNS-01, 24/11); screenshots buiten de repo | #49, #50 |
 | `PRX-01` | positief | S2 | | | | | | | | | | |
 | `PRX-02` | negatief | S1 | | | | | | | | | | |
 | `PRX-03` | negatief | S1 | | | | | | | | | | |
@@ -68,6 +68,27 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `MC-02` | negatief | S1 | | | | | | | | | | |
 
 ## Bewijs (geredigeerde uitvoer)
+
+### DNS-01 (24/11/2026, Ocean, `T-IT1` en edge01)
+
+```text
+PS> Resolve-DnsName <naam>.pixelpeak.test -Type A -DnsOnly      (Tailscale aan, Split DNS)
+jellyfin    -> 100.126.61.51
+map         -> 100.126.61.51
+minecraft   -> 100.102.206.95
+bestaatniet -> DNS-naam bestaat niet (NXDOMAIN)
+PS> nslookup jellyfin.pixelpeak.test 10.20.27.151              (rechtstreeks naar het labadres)
+Name:    jellyfin.pixelpeak.test
+Address: 10.20.27.151
+
+ocean@edge01$ dig @<server> <naam>.pixelpeak.test
+@10.20.27.151   jellyfin: 10.20.27.151    NOERROR
+@10.20.27.151   minecraft: 10.20.27.153   NOERROR
+@10.20.27.151   bestaatniet:              NXDOMAIN
+@100.126.61.51  jellyfin: 100.126.61.51   NOERROR
+@100.126.61.51  minecraft: 100.102.206.95 NOERROR
+@100.126.61.51  bestaatniet:              NXDOMAIN
+```
 
 ### MGT-01 (19/11/2026, Ocean, `T-IT1`)
 
