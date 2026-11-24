@@ -42,6 +42,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `SEC-01` | negatief | S1 | | | | | | | | | | |
 | `SEC-02` | negatief | S1 | | | | | | | | | | |
 | `MGT-01` | positief | S1 | 19/11/2026 | Ocean | `ocean` met eigen ed25519-sleutel, `T-IT1` via NetBird | baseline van stap 11 op de 3 VM's; nog geen nftables (eerste uitvoering, opnieuw na stap 19) | `ssh <vm> hostname` voor edge01, media01, game01; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` | met sleutel: login lukt; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname; wachtwoord 3/3 geweigerd; root 3/3 geweigerd; `sudo` vraagt een wachtwoord | PASS | uitvoer hieronder (MGT-01, 19/11) | #13 |
+| `MGT-01` | positief | S2 | 24/11/2026 | Nicolas | `nicolas` met eigen ed25519-sleutel (passphrase), `T-PT` via NetBird | baseline van stap 11 op de 3 VM's; `~\.ssh\config` met `User nicolas`, `IdentitiesOnly yes`; nog geen nftables (opnieuw na stap 19) | `ssh <vm> 'hostname; id'` voor edge01, media01, game01; `sudo true` per VM; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` met eigen sleutel | met sleutel: login lukt, `id` toont `sudo` en `sshadmins`; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname, `id` toont `27(sudo)` en `sshadmins`; `sudo true` vraagt 3/3 een wachtwoord en lukt; wachtwoord 3/3 geweigerd; root 3/3 geweigerd | PASS | uitvoer hieronder (MGT-01, 24/11) | #47 |
 | `VPN-01` | positief | S2 | | | | | | | | | | |
 | `VPN-02` | positief | S1 | | | | | | | | | | |
 | `VPN-03` | negatief | S1 | | | | | | | | | | |
@@ -85,6 +86,21 @@ $ ssh edge01 'sudo sshd -T' | grep -E '^(permitrootlogin|passwordauthentication|
 permitrootlogin no
 passwordauthentication no
 allowgroups sshadmins                                    (media01 en game01: idem)
+```
+
+### MGT-01 (24/11/2026, Nicolas, `T-PT`)
+
+Samenvatting van de uitvoer (gebruikersnaam en groepen; geen andere gegevens).
+
+```text
+$ ssh edge01 'hostname; id'    ->  edge01, uid=1001(nicolas), groepen nicolas, 27(sudo), sshadmins
+$ ssh media01 'hostname; id'   ->  media01, idem
+$ ssh game01 'hostname; id'    ->  game01, idem
+$ ssh <vm> 'sudo true'         ->  vraagt het sudo-wachtwoord, daarna exit 0 (3/3)
+$ ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>
+nicolas@10.20.27.15x: Permission denied (publickey).    (3/3)
+$ ssh root@10.20.27.15x                                  (met eigen sleutel)
+root@10.20.27.15x: Permission denied (publickey).       (3/3)
 ```
 
 ### PVE-01 (20/11/2026, Ocean, Proxmox-shell)
