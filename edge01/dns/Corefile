@@ -2,11 +2,16 @@
 # Vraag op het labadres: antwoord met labadressen (lab.hosts).
 # Vraag op het Tailscale-adres: antwoord met Tailscale-adressen (tailnet.hosts), zo loopt het verkeer door de tunnel.
 # EDGE_TS_IP komt uit .env (zie compose.yml).
+# Onbekende naam: hosts alleen geeft SERVFAIL (geen SOA), daarom fallthrough naar template, die NXDOMAIN geeft.
 
 pixelpeak.test:53 {
     bind 10.20.27.151
     hosts /etc/coredns/lab.hosts {
         ttl 60
+        fallthrough
+    }
+    template ANY ANY {
+        rcode NXDOMAIN
     }
     log
     errors
@@ -16,6 +21,10 @@ pixelpeak.test:53 {
     bind {$EDGE_TS_IP}
     hosts /etc/coredns/tailnet.hosts {
         ttl 60
+        fallthrough
+    }
+    template ANY ANY {
+        rcode NXDOMAIN
     }
     log
     errors
