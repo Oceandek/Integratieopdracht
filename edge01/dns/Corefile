@@ -1,31 +1,20 @@
 # CoreDNS op edge01 (stap 25, p6.4): split-horizon voor pixelpeak.test.
-# Vraag op het labadres: antwoord met labadressen (lab.hosts).
-# Vraag op het Tailscale-adres: antwoord met Tailscale-adressen (tailnet.hosts), zo loopt het verkeer door de tunnel.
+# Vraag op het labadres: antwoord uit lab.zone (labadressen).
+# Vraag op het Tailscale-adres: antwoord uit tailnet.zone (Tailscale-adressen), zo loopt het verkeer door de tunnel.
 # EDGE_TS_IP komt uit .env (zie compose.yml).
-# Onbekende naam: hosts alleen geeft SERVFAIL (geen SOA), daarom fallthrough naar template, die NXDOMAIN geeft.
+# We gebruiken zonebestanden (file) en geen hosts-plugin: hosts heeft geen SOA en geeft SERVFAIL
+# voor een onbekende naam, een zone met SOA geeft netjes NXDOMAIN.
 
 pixelpeak.test:53 {
     bind 10.20.27.151
-    hosts /etc/coredns/lab.hosts {
-        ttl 60
-        fallthrough
-    }
-    template ANY ANY {
-        rcode NXDOMAIN
-    }
+    file /etc/coredns/lab.zone
     log
     errors
 }
 
 pixelpeak.test:53 {
     bind {$EDGE_TS_IP}
-    hosts /etc/coredns/tailnet.hosts {
-        ttl 60
-        fallthrough
-    }
-    template ANY ANY {
-        rcode NXDOMAIN
-    }
+    file /etc/coredns/tailnet.zone
     log
     errors
 }

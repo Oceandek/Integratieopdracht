@@ -1,4 +1,0 @@
-# Antwoorden voor vragen op het Tailscale-adres van edge01 (Split DNS, stap 26)
-# edge01 = 100.126.61.51, game01 = 100.102.206.95 (zie docs/network/ip-plan.md)
-100.126.61.51 jellyfin.pixelpeak.test auth.pixelpeak.test admin.pixelpeak.test join.pixelpeak.test map.pixelpeak.test
-100.102.206.95 minecraft.pixelpeak.test
