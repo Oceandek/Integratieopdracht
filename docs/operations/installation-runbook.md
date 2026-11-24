@@ -2,6 +2,53 @@
 
 Reproduceerbare installatie per laag (p6.1 punt 9, p6.2). De secties per laag (VM-baseline, Docker, firewall, deployment, ...) worden per stap aangevuld.
 
+## 1. VM-baseline (stap 11)
+
+Voor elke VM, na het klonen (stap 10). Het script `scripts/vm-baseline.sh` maakt de drie VM's gelijk (p6.1):
+
+1. updates (`full-upgrade`) en alleen de nodige pakketten (o.a. `qemu-guest-agent`, `nftables`, `unattended-upgrades`);
+2. tijdsynchronisatie aan (`chrony` als die er al is, anders `systemd-timesyncd`);
+3. automatische security-updates aan (`/etc/apt/apt.conf.d/20auto-upgrades`);
+4. groep `sshadmins`, account voor S2 in `sudo` en `sshadmins` met zijn eigen publieke sleutel; de eerste gebruiker komt ook in `sshadmins`;
+5. SSH-hardening in `/etc/ssh/sshd_config.d/10-pixelpeak.conf`: geen root, geen wachtwoorden, alleen groep `sshadmins`, `MaxAuthTries 3`. Het script controleert de config met `sshd -t` voor het SSH herlaadt.
+
+### Uitvoeren (per VM, eerst edge01, dan media01, dan game01)
+
+Vanaf de laptop van S1, in de repomap:
+
+```text
+scp scripts/vm-baseline.sh <vm>:/tmp/
+ssh <vm>
+```
+
+Op de VM, **één regel tegelijk** (`passwd` vraagt om invoer):
+
+```bash
+sed -i 's/\r$//' /tmp/vm-baseline.sh          # CRLF van Windows -> LF
+sudo passwd <S1>                               # EERST: eigen sudo-wachtwoord (labowachtwoord, niet in Git)
+sudo bash /tmp/vm-baseline.sh <S2> "<publieke sleutel S2 op één regel>"
+sudo passwd <S2>                               # wachtwoord voor S2, persoonlijk doorgeven
+sudo rm /etc/sudoers.d/90-cloud-init-users     # sudo zonder wachtwoord uit
+sudo -k; sudo true                             # moet om het wachtwoord vragen
+```
+
+De volgorde is belangrijk: zet het wachtwoord **voor** je `90-cloud-init-users` verwijdert, anders kan je geen `sudo` meer doen. Sluit de SSH-sessie pas nadat een **nieuwe** sessie gelukt is: het script zet SSH strenger. Vraagt `/var/run/reboot-required` om een herstart (nieuwe kernel), herstart dan met `ssh -t <vm> sudo reboot`.
+
+### Controles
+
+```bash
+hostnamectl --static                                   # juiste naam
+ip -br a                                               # 10.20.27.15x/16 op eth0
+ip route                                               # default via 10.20.0.1
+timedatectl | grep -E 'synchronized|NTP service'       # yes / active
+id <S2>                                                # sudo, sshadmins
+apt-config dump | grep -E 'Periodic::(Update-Package-Lists|Unattended-Upgrade) '   # beide "1"
+sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|allowgroups)'      # no / no / sshadmins
+sudo cat /home/<S2>/.ssh/authorized_keys | ssh-keygen -lf -                          # vingerafdruk van S2
+```
+
+Vanaf de laptop moeten `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` allebei `Permission denied (publickey)` geven (`MGT-01`).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.

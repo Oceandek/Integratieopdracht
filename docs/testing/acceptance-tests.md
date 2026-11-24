@@ -41,7 +41,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `PVE-01` | resource | S1 | | | | | | | | | | |
 | `SEC-01` | negatief | S1 | | | | | | | | | | |
 | `SEC-02` | negatief | S1 | | | | | | | | | | |
-| `MGT-01` | positief | S1 | | | | | | | | | | |
+| `MGT-01` | positief | S1 | 19/11/2026 | Ocean | `ocean` met eigen ed25519-sleutel, `T-IT1` via NetBird | baseline van stap 11 op de 3 VM's; nog geen nftables (eerste uitvoering, opnieuw na stap 19) | `ssh <vm> hostname` voor edge01, media01, game01; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` | met sleutel: login lukt; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname; wachtwoord 3/3 geweigerd; root 3/3 geweigerd; `sudo` vraagt een wachtwoord | PASS | uitvoer hieronder (MGT-01, 19/11) | #13 |
 | `VPN-01` | positief | S2 | | | | | | | | | | |
 | `VPN-02` | positief | S1 | | | | | | | | | | |
 | `VPN-03` | negatief | S1 | | | | | | | | | | |
@@ -69,3 +69,20 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 
 ## Bewijs (geredigeerde uitvoer)
 
+### MGT-01 (19/11/2026, Ocean, `T-IT1`)
+
+```text
+$ ssh edge01 hostname          ->  edge01
+$ ssh media01 hostname         ->  media01
+$ ssh game01 hostname          ->  game01
+$ ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password edge01
+ocean@10.20.27.151: Permission denied (publickey).      (media01 en game01: idem)
+$ ssh root@10.20.27.151
+root@10.20.27.151: Permission denied (publickey).       (.152 en .153: idem)
+$ ssh edge01 'sudo -n true'
+sudo: a password is required                             (media01 en game01: idem)
+$ ssh edge01 'sudo sshd -T' | grep -E '^(permitrootlogin|passwordauthentication|allowgroups)'
+permitrootlogin no
+passwordauthentication no
+allowgroups sshadmins                                    (media01 en game01: idem)
+```
