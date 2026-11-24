@@ -49,6 +49,119 @@ sudo cat /home/<S2>/.ssh/authorized_keys | ssh-keygen -lf -                     
 
 Vanaf de laptop moeten `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` allebei `Permission denied (publickey)` geven (`MGT-01`).
 
+## 2. Docker (stap 13)
+
+Na de baseline, op elke VM. Het script `scripts/install-docker.sh` installeert Docker uit de **officiële apt-repository van Docker** (niet het Debian-pakket `docker.io`), zie ADR 0002:
+
+1. de GPG-sleutel van Docker in `/etc/apt/keyrings/docker.asc` en de repo in `/etc/apt/sources.list.d/docker.list`;
+2. `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin` en `docker-compose-plugin`;
+3. logrotatie in `/etc/docker/daemon.json`: log-driver `local`, maximaal 3 bestanden van 10 MB per container. Zonder limiet kunnen containerlogs de kleine disks (8, 24 en 12 GiB) vullen.
+
+Niemand zit in de groep `docker`: lid zijn van die groep is gelijk aan root. Docker bedien je altijd met `sudo docker ...` (ADR 0002).
+
+### Uitvoeren (vanaf de laptop van S1, in de repomap)
+
+```text
+scp scripts/install-docker.sh <vm>:/tmp/
+ssh -t <vm> "sed -i 's/\r$//' /tmp/install-docker.sh && sudo bash /tmp/install-docker.sh"
+```
+
+Het script eindigt met `OK docker <vm>`.
+
+### Versies (19/11/2026)
+
+| VM | Docker Engine | Compose-plugin |
+|---|---|---|
+| edge01, media01, game01 | 29.10.0 (`5:29.10.0-1~debian.13~trixie`) | v5.8.0 |
+
+"Compose v2" in de opdracht is de plugin-generatie (`docker compose` in plaats van het oude losse `docker-compose`). v5.8.0 is de huidige versie van datzelfde plugin.
+
+### Controles
+
+```bash
+docker --version; docker compose version
+cat /etc/docker/daemon.json                               # log-driver local, 10m, 3
+getent group docker                                       # geen leden
+sudo docker run --rm hello-world | grep 'Hello from Docker' && sudo docker image rm hello-world
+```
+
+## 3. Deployment vanaf Git (stap 14)
+
+De configuratie (Compose-bestanden, Traefik-config, scripts) komt op elke VM uit Git, in `/opt/pixelpeak`. De secrets (`.env`) staan alleen op de VM, naast `compose.yml`, nooit in Git (p6.2, p10). Zo kan je altijd aantonen welke versie er draait: `sudo git -C /opt/pixelpeak log --oneline -1`.
+
+### Deploy key per VM (read-only)
+
+Op elke VM een eigen sleutel zonder passphrase, alleen voor root:
+
+```bash
+sudo install -d -m 700 /root/.ssh
+sudo ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/pixelpeak_deploy -C deploy-<vm>
+sudo cat /root/.ssh/pixelpeak_deploy.pub
+```
+
+Op GitHub: repo → Settings → Deploy keys → Add, met titel `deploy-<vm>` en **zonder** write access. Een VM kan de repo dus lezen maar nooit iets pushen: wie een VM overneemt, kan de code in Git niet aanpassen.
+
+### Clonen (`scripts/pp-clone.sh`, eenmalig per VM)
+
+Git praat met GitHub via SSH over **poort 443** (`ssh.github.com`). Vanaf edge01 gaf poort 22 naar GitHub na een paar verbindingen een timeout; poort 443 bleef werken. De host key van GitHub wordt alleen aanvaard als de fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` is (docs.github.com, "GitHub's SSH key fingerprints"). Het script doet:
+
+```bash
+ssh-keyscan -t ed25519 -p 443 ssh.github.com > /tmp/github.key   # fingerprint controleren met ssh-keygen -lf
+cat /tmp/github.key >> /root/.ssh/known_hosts
+printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  IdentityFile /root/.ssh/pixelpeak_deploy\n' > /root/.ssh/config
+git clone git@github.com:Oceandek/Integratieopdracht.git /opt/pixelpeak
+install -m 755 /opt/pixelpeak/scripts/pp-deploy.sh /usr/local/bin/pp-deploy
+```
+
+### Een branch testen vóór de merge (`pp-deploy`)
+
+```text
+laptop: wijzigen in je branch -> push
+VM:     sudo pp-deploy <branch>        # /opt/pixelpeak op die branch, dan testen
+GitHub: PR -> review -> merge
+VM:     sudo pp-deploy main            # terug op main
+```
+
+Zo test je een wijziging op de echte VM voor ze op `main` komt, en draait na de merge altijd `main`. Zet een VM na je test terug op `main` voor de ander er een eigen branch op zet.
+
+## 5. Tailscale (stap 23)
+
+Elke VM wordt een eigen node in de project-tailnet, met een tag. De Tailscale-policy (stap 22, `docs/access/tailscale-policy.md`) beslist op basis van die tags wie wat bereikt.
+
+### Uitvoeren (op elke VM, met de eigen naam en tag)
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --hostname=edge01 --advertise-tags=tag:edge --accept-dns=false --accept-routes=false
+# media01: --hostname=media01 --advertise-tags=tag:media
+# game01:  --hostname=game01  --advertise-tags=tag:game
+```
+
+Open de login-URL in de browser als beheerder van de tailnet. Neem er geen screenshot van: de link geeft toegang tot de tailnet (p10).
+
+- `--advertise-tags`: de VM is van de tailnet, niet van een persoon. De policy werkt met tags (`tag:edge`, `tag:media`, `tag:game`).
+- `--accept-dns=false`: de VM's houden hun eigen resolver (`10.20.0.1`). MagicDNS en later Split DNS zijn voor de toestellen van de gebruikers, niet voor de servers.
+- `--accept-routes=false`: de VM's gebruiken geen routes van andere nodes. Er zijn ook geen subnetroutes en geen exit node (ADR 0004, p6.4).
+
+Daarna in de admin console → Machines: elke VM toont zijn tag en **Expiry disabled**. Bij een getagde node zet Tailscale key expiry zelf uit; staat er toch een vervaldatum, kies dan **Disable key expiry**. Anders vervalt de sleutel van de node na een tijd en valt de VM zonder waarschuwing uit de tailnet.
+
+Alleen op **edge01**: diensten (Traefik, CoreDNS) moeten aan het Tailscale-IP kunnen binden, ook als `tailscaled` na een herstart pas na Docker klaar is:
+
+```bash
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-pixelpeak.conf
+sudo sysctl --system | grep nonlocal       # net.ipv4.ip_nonlocal_bind = 1
+```
+
+### Controles
+
+```bash
+tailscale ip -4                                         # het 100.x-adres uit docs/network/ip-plan.md
+tailscale debug prefs | grep -E '"(AdvertiseRoutes|ExitNodeID|RouteAll|CorpDNS)"'   # null / "" / false / false
+tailscale status --json | jq -c '.Self.Tags'            # ["tag:edge"] (of media, game)
+tailscale status --json | jq -r '.Self.KeyExpiry // "uit"'                         # uit
+cat /proc/sys/net/ipv4/ip_nonlocal_bind                 # edge01: 1, andere VM's: 0
+```
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.

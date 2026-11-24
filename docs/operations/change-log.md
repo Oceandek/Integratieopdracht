@@ -1,0 +1,14 @@
+# Change-log
+
+Wijzigings- en probleemlogboek (p6.12): één regel per wijziging aan iets dat draait (VM's, Tailscale, diensten). Het waarom en de problemen staan uitgebreider in het procesdossier. Nooit secrets in deze tabel (p10).
+
+| Datum | Wie | VM/dienst | Wijziging | Reden | Commit/PR | Terugdraaien |
+|---|---|---|---|---|---|---|
+| 16/11/2026 | Ocean | Proxmox: 101, 102, 103 | `edge01`, `media01`, `game01` gekloond uit template 9000 (cloud-init: IP, gebruiker `ocean`, sleutel) | basis voor alle diensten (stap 10) | `53a8ba9`, PR #27 | `qm stop <id> && qm destroy <id>` |
+| 16/11/2026 | Ocean | Tailscale-policy | standaardpolicy (allow-all `*` naar `*` en Tailscale SSH) vervangen door eigen policy met 2 regels en een `tests`-blok | deny by omission, alleen F02 en F08 (stap 22, ADR 0004) | `0609f35`, PR #25 | vorige versie in de admin console (Access controls, versiegeschiedenis) of uit `docs/access/tailscale-policy.md` |
+| 16/11/2026 | Ocean | edge01, media01, game01 | Tailscale geïnstalleerd en aangemeld met `tag:edge`, `tag:media`, `tag:game`; key expiry uit; op edge01 `net.ipv4.ip_nonlocal_bind=1` | 3 nodes toegevoegd (stap 23) | `de7cbde` | `sudo tailscale logout` + machine verwijderen in de console; `/etc/sysctl.d/90-pixelpeak.conf` verwijderen |
+| 19/11/2026 | Ocean | edge01, media01, game01 | baseline: updates, tijdsync, auto-updates, account `nicolas`, SSH alleen met sleutel en groep `sshadmins`, `sudo` met wachtwoord; herstart voor nieuwe kernel | p6.1 (stap 11) | `d49fa79`, PR #45 | `/etc/ssh/sshd_config.d/10-pixelpeak.conf` verwijderen + `systemctl reload ssh` |
+| 19/11/2026 | Ocean | edge01, media01, game01 | Docker Engine 29.10.0 en Compose v5.8.0 uit de officiële Docker-repo, logrotatie 3 × 10 MB | p6.2 (stap 13, ADR 0002) | `3942b0a` | `apt-get purge docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin` |
+| 20/11/2026 | Ocean | edge01, media01, game01 | read-only deploy key per VM (`/root/.ssh/pixelpeak_deploy`), repo gecloned in `/opt/pixelpeak`, `pp-deploy` in `/usr/local/bin` | configuratie uit Git, secrets alleen op de VM (stap 14) | `0a493a0` | deploy key verwijderen op GitHub (Settings → Deploy keys); `/opt/pixelpeak` en `/usr/local/bin/pp-deploy` verwijderen |
+| 20/11/2026 | Ocean | edge01, media01, game01 | Git naar GitHub via `ssh.github.com` poort 443 (`/root/.ssh/config`), host key gecontroleerd op fingerprint | probleem: vanaf edge01 gaf poort 22 naar GitHub een timeout, poort 443 werkte (stap 14) | - | `/root/.ssh/config` terug naar `github.com` poort 22 |
+| 20/11/2026 | Ocean | edge01, media01, game01 | LLMNR en mDNS uit in `systemd-resolved` (`/etc/systemd/resolved.conf.d/90-pixelpeak.conf`) | luisterde op 5355 op alle interfaces en is niet nodig (p6.1 punt 6, listeners "voor") | `ddc7ceb` | bestand verwijderen + `systemctl restart systemd-resolved` |

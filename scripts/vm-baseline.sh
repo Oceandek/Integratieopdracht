@@ -54,4 +54,11 @@ EOF
 sshd -t
 systemctl reload ssh
 
+# 6. LLMNR en mDNS van systemd-resolved uit: niet nodig (DNS via 10.20.0.1) en anders open op 5355 op alle interfaces
+if systemctl is-active --quiet systemd-resolved; then
+  install -d /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nLLMNR=no\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/90-pixelpeak.conf
+  systemctl restart systemd-resolved
+fi
+
 echo "OK baseline $(hostname)"
