@@ -162,9 +162,46 @@ tailscale status --json | jq -r '.Self.KeyExpiry // "uit"'                      
 cat /proc/sys/net/ipv4/ip_nonlocal_bind                 # edge01: 1, andere VM's: 0
 ```
 
+## 6. DNS (stap 25 en 26)
+
+CoreDNS op edge01 met split-horizon (ADR 0005): op `10.20.27.151` antwoorden uit `edge01/dns/lab.zone`, op het Tailscale-adres uit `edge01/dns/tailnet.zone`.
+
+### Starten (op edge01)
+
+```bash
+cd /opt/pixelpeak/edge01
+echo "EDGE_TS_IP=$(tailscale ip -4)" | sudo tee .env >/dev/null && sudo chmod 600 .env
+sudo docker compose up -d dns
+sudo docker compose logs dns | tail     # "pixelpeak.test.:53 on 10.20.27.151" en "... on 100.126.61.51"
+```
+
+### Een naam toevoegen of wijzigen
+
+Pas **beide** zonebestanden aan en verhoog het serienummer in de SOA (`JJJJMMDDnn`). CoreDNS laadt een zone met een nieuw serienummer zelf opnieuw. Een wijziging aan de Corefile vraagt `sudo docker compose restart dns`.
+
+### Split DNS (Tailscale-console)
+
+DNS → Nameservers → Add nameserver → Custom → `100.126.61.51` → Restrict to domain `pixelpeak.test`. MagicDNS aan. Details en valkuilen: `docs/access/tailscale-policy.md`.
+
+### Controles
+
+```bash
+dig @10.20.27.151 jellyfin.pixelpeak.test +short     # 10.20.27.151
+dig @100.126.61.51 jellyfin.pixelpeak.test +short    # 100.126.61.51
+dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
+```
+
+Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
+
+### edge01
+
+| Image | Tag | Waarom deze versie | Gecontroleerd op |
+|---|---|---|---|
+| `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
 
 ### media01
 
@@ -186,3 +223,4 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Jellyfin | `curl` naar `/health` | in `compose.yml` (de image bevat zelf ook een healthcheck en `curl`) |
 | adminapp | Python `urllib` naar `/healthz` | in `compose.yml` (de Python-image heeft geen healthcheck) |
 | join-pagina | `wget --spider` naar `/` | in `compose.yml` (de nginx-image heeft geen healthcheck) |
+| CoreDNS (`edge01`) | geen | de image heeft geen shell en geen `curl`, dus een `healthcheck` in compose kan niets uitvoeren. We controleren met `dig` (zie sectie 6); `restart: unless-stopped` start hem opnieuw als het proces stopt. |
