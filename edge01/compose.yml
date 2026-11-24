@@ -1,0 +1,17 @@
+# edge01: CoreDNS (stap 25). Traefik komt erbij in stap 30 (S2).
+# Echte waarden staan in .env (niet in Git), zie .env.example.
+
+name: pixelpeak-edge
+
+services:
+  dns:
+    image: docker.io/coredns/coredns:1.11.3
+    command: ["-conf", "/etc/coredns/Corefile"]
+    network_mode: host          # bindt rechtstreeks op het lab- en het Tailscale-adres (zie Corefile)
+    environment:
+      EDGE_TS_IP: ${EDGE_TS_IP:?zet EDGE_TS_IP in .env}
+    volumes:
+      - ./dns:/etc/coredns:ro
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
