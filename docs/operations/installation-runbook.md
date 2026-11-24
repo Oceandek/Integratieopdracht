@@ -234,6 +234,35 @@ dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
 
 Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
 
+## 7. Minecraft (stap 27)
+
+Minecraft Java op game01, alle instellingen met de reden in `game01/minecraft/README.md`.
+
+### Starten (op game01)
+
+```bash
+cd /opt/pixelpeak/game01
+sudo cp .env.example .env && sudo chmod 600 .env
+sudo nano .env       # MC_WHITELIST met de Java-namen (eerst nakijken bij Mojang)
+sudo docker compose up -d
+sudo docker compose logs -f minecraft    # wacht op "Done (...)!"
+```
+
+### Whitelist aanpassen
+
+`MC_WHITELIST` in `.env` aanpassen en `sudo docker compose up -d`. Controle: `sudo docker compose exec minecraft cat /data/whitelist.json`.
+
+### Controles
+
+```bash
+sudo docker compose ps                                   # healthy
+sudo ss -tlnp | grep -E '25565|25575'                    # alleen 25565
+sudo docker compose exec minecraft grep -E 'enable-rcon|white-list|online-mode|max-players' /data/server.properties
+sudo docker stats --no-stream                            # limiet 2.5GiB
+```
+
+Nooit `docker compose down -v`: dan is de wereld weg.
+
 ## 8. media01 (stap 31)
 
 Voorwaarden: baseline, Docker, deployment (sectie 1-3) en de firewall (stap 18-19): de backendpoorten mogen pas open als alleen edge01 ze bereikt.
@@ -304,6 +333,13 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Image | Tag | Waarom deze versie | Gecontroleerd op |
 |---|---|---|---|
 | `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
+
+### game01
+
+| Image | Tag | Waarom deze versie | Gecontroleerd op |
+|---|---|---|---|
+| `docker.io/itzg/minecraft-server` | `2026.11.0` | vaste release van 09/11/2026; `2026.11.1` was pas een dag oud. Tag via `MC_IMAGE_TAG` in `.env`. | 24/11/2026 |
+| Minecraft Java (server) | `26.3` | laatste Java-release (15/09/2026), dezelfde versie als onze clients. Via `MC_VERSION` in `.env`. | 24/11/2026 |
 
 ### media01
 
