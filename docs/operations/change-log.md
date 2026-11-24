@@ -15,3 +15,4 @@ Wijzigings- en probleemlogboek (p6.12): één regel per wijziging aan iets dat d
 | 24/11/2026 | Ocean | edge01 | host-firewall actief (`inet hostfw`), override voor `nftables.service` | p6.3, F02, F11 (stap 18, ADR 0003) | `337741b`, issue #53 | `sudo nft delete table inet hostfw && sudo systemctl disable nftables` |
 | 24/11/2026 | Ocean | media01 | host-firewall actief (`inet hostfw`), backends alleen vanaf edge01 | p6.3, F03, F04, F11 (stap 18) | `db5bb24`, issue #53 | idem |
 | 24/11/2026 | Ocean | game01 | host-firewall actief (`inet hostfw`), kaart alleen vanaf edge01, RCON dicht | p6.3, F05, F06, F10, F11 (stap 18) | `5053824`, issue #53 | idem |
+| 24/11/2026 | Ocean | edge01 | CoreDNS gestart (`docker compose up -d dns`), split-horizon met `lab.zone` en `tailnet.zone` | interne DNS voor `pixelpeak.test` (stap 25, ADR 0005) | `6b3d8be`, issue #49 | `sudo docker compose stop dns` in `/opt/pixelpeak/edge01` |
