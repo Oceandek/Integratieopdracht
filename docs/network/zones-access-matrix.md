@@ -53,3 +53,36 @@ Alles wat niet expliciet toegelaten is, wordt geweigerd: **deny by omission** (p
 | RCON uit, poort 25575 dicht | F10 |
 | Tailnetlidmaatschap geeft geen toegang tot alle nodes of poorten | F09, F13 |
 | Ontbrekende toegang = deny by omission | F09, F13 en de standaardregel |
+
+## Managementpolicy
+
+Mijlpaal week 4 (p6.1, p6.3). Beheer is alleen voor de IT-rol: Ocean (S1) en Nicolas (S2).
+
+| Wat | Afspraak | Afgedwongen door |
+|---|---|---|
+| Wie beheert de VM's | alleen de accounts `ocean` en `nicolas`, elk met een eigen account en een eigen sleutel, nooit gedeeld; allebei in de groep `sshadmins`, `sudo` vraagt het wachtwoord | sshd (`AllowGroups sshadmins`), stap 11 |
+| Hoe | SSH met een ed25519-sleutel, alleen vanaf het IT-bron-IP `10.21.2.100` (NetBird, stap 17); geen wachtwoorden, geen root, `MaxAuthTries 3` | nftables (F11, F12), sshd, `MGT-01`, `SEC-02` |
+| Wijzigingen | configuratie alleen via Git: branch, PR met review van de ander, merge, dan `sudo pp-deploy main` op de VM; elke wijziging in de change-log | ruleset `main-bescherming`, `docs/operations/change-log.md` |
+| Containers | `sudo docker`, niemand zit in de groep `docker` | ADR 0002 |
+| Tailscale | Ocean is Owner, Nicolas is Admin (reserve); alleen admins mogen tags geven | Tailscale-console, ADR 0004 |
+| Authentik-beheer | alleen de groep `pp-it-admins` met TOTP; `akadmin` alleen als break-glass | Authentik (deel S2) |
+| Proxmox | de host en de GUI (8006) worden beheerd door de docent; wij gebruiken alleen onze VM's en hun console | Proxmox-login van de docent (F18), risico in het risicoregister |
+| Break-glass | geraakt SSH niet meer binnen (bv. een fout in de firewall): console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`. Bij het activeren van de firewall gebruiken we een timer die de tabel na 3 minuten zelf verwijdert (ADR 0003) | Proxmox-console |
+
+**Wat niet:** geen Tailscale SSH en geen SSH via de tailnet (ADR 0004), geen SSH met een wachtwoord of als root, geen gedeelde accounts of sleutels, geen beheer vanaf een Guest- of Staff-toestel.
+
+## Loggingafspraken
+
+Mijlpaal week 4 (p6.1, p6.5). Logs blijven op de VM's; er gaat niets naar een externe dienst.
+
+| Wat | Waar | Hoe lang |
+|---|---|---|
+| SSH-logins, `sudo`, systeemdiensten | journald: `journalctl -u ssh`, `journalctl _COMM=sudo` | persistent in `/var/log/journal`, standaard tot 10% van de schijf |
+| Geweigerde pakketten van de firewall | kernellog met prefix `hostfw-in-drop:` (max. 10 per minuut): `journalctl -k \| grep hostfw-in-drop`; de tellers met `sudo nft list table inet hostfw` | zoals journald; de tellers tot een herstart |
+| Containers | `sudo docker compose logs <service>` in `/opt/pixelpeak/<vm>` | log-driver `local`, 3 bestanden van 10 MB per container (stap 13) |
+| Traefik-accesslog | JSON naar stdout, dus via `docker compose logs traefik` op edge01; zonder request-pad en zonder headers | zoals de containers |
+| DNS-vragen | CoreDNS (`log`-plugin): `docker compose logs dns` op edge01 | zoals de containers |
+| Authentik | Admin-interface, **Events** (logins, mislukte logins, wijzigingen) | bewaartermijn van Authentik zelf |
+| Tailscale | admin console, **Logs** (wijzigingen aan policy en nodes) | bewaartermijn van Tailscale |
+
+**Wat niet in een log, in Git, in een screenshot of in het dossier mag (p10):** wachtwoorden, tokens en API-keys, cookies, TOTP-seeds, uitnodigings- en loginlinks, en Jellyfin-paden met een `api_key`. Daarom staat het pad uit in de accesslog (ADR 0006). Uitvoer die we als bewijs gebruiken, maken we eerst schoon.
