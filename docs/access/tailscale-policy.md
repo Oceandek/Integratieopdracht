@@ -83,7 +83,22 @@ Bij Save voerde Tailscale alle tests uit; de policy werd aanvaard. Controle na d
 
 ## Split DNS
 
-_In te vullen in stap 26._
+Ingesteld op 24/11/2026 in de admin console onder **DNS** (stap 26). Hoe CoreDNS per adres een ander antwoord geeft, staat in ADR 0005.
+
+| Instelling | Waarde | Waarom |
+|---|---|---|
+| Nameserver (Custom) | `100.126.61.51`, het Tailscale-adres van edge01 | daar luistert het tailnetblok van CoreDNS, dat Tailscale-adressen teruggeeft |
+| Restrict to domain | `pixelpeak.test` (Split DNS) | alleen onze namen gaan naar edge01, al de rest gebruikt gewoon de DNS van de client |
+| MagicDNS | aan | de client stuurt de vragen naar de resolver van Tailscale (`100.100.100.100`), en die stuurt ze voor `pixelpeak.test` door naar edge01 |
+| Global nameservers, Override DNS servers | niet ingesteld, uit | we willen de rest van het DNS-verkeer van een playtester niet via ons laten lopen |
+
+De policy laat dit toe via R-TS-01 (elk tailnetlid naar `tag:edge` poort 53). Een playtester moet dus niets instellen op zijn pc: Tailscale aanzetten is genoeg. Op Windows maakt Tailscale daarvoor een NRPT-regel `.pixelpeak.test` naar `100.100.100.100` (controle: `Get-DnsClientNrptPolicy`).
+
+**Valkuilen bij het testen op Windows:**
+
+- `nslookup jellyfin.pixelpeak.test` (zonder server) vraagt het rechtstreeks aan de gewone DNS-server van de netwerkkaart en negeert de NRPT-regel. Dat gaf "Non-existent domain", terwijl Split DNS wel werkte. Gebruik `Resolve-DnsName`: dat volgt de regel zoals een browser.
+- Omgekeerd: `Resolve-DnsName ... -Server 10.20.27.151` volgt de NRPT-regel **toch** zolang Tailscale aan staat, en gaf zo het Tailscale-adres in plaats van het labadres. Het labantwoord test je met `nslookup jellyfin.pixelpeak.test 10.20.27.151` of met `dig` op een VM.
+- De juiste tailnet: de laptop zat eerst in een andere tailnet (persoonlijk account). Daar gelden onze Split DNS en policy niet. Controle: `tailscale status` toont `edge01`.
 
 ## Padanalyse en zichtbaarheid
 

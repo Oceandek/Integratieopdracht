@@ -234,6 +234,35 @@ dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
 
 Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
 
+## 7. Minecraft (stap 27)
+
+Minecraft Java op game01, alle instellingen met de reden in `game01/minecraft/README.md`.
+
+### Starten (op game01)
+
+```bash
+cd /opt/pixelpeak/game01
+sudo cp .env.example .env && sudo chmod 600 .env
+sudo nano .env       # MC_WHITELIST met de Java-namen (eerst nakijken bij Mojang)
+sudo docker compose up -d
+sudo docker compose logs -f minecraft    # wacht op "Done (...)!"
+```
+
+### Whitelist aanpassen
+
+`MC_WHITELIST` in `.env` aanpassen en `sudo docker compose up -d`. Controle: `sudo docker compose exec minecraft cat /data/whitelist.json`.
+
+### Controles
+
+```bash
+sudo docker compose ps                                   # healthy
+sudo ss -tlnp | grep -E '25565|25575'                    # alleen 25565
+sudo docker compose exec minecraft grep -E 'enable-rcon|white-list|online-mode|max-players' /data/server.properties
+sudo docker stats --no-stream                            # limiet 2.5GiB
+```
+
+Nooit `docker compose down -v`: dan is de wereld weg.
+
 ## 8. media01 (stap 31)
 
 Voorwaarden: baseline, Docker, deployment (sectie 1-3) en de firewall (stap 18-19): de backendpoorten mogen pas open als alleen edge01 ze bereikt.
@@ -295,6 +324,50 @@ Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{ht
 
 **Na de eerste start:** Authentik staat op `/setup`. Wie die pagina als eerste opent, kiest het wachtwoord van `akadmin`. Doe de initial setup (stap 35) voor Traefik de route `auth.pixelpeak.test` opent (stap 32).
 
+## 11. Authentik (stap 35)
+
+Voorwaarden: de media01-stack draait en Authentik staat op `/setup` (sectie 8). Traefik op edge01 heeft de route `auth.pixelpeak.test` nog **niet** open: zo kan niemand anders in het lab of op de tailnet de setup als eerste doen. De configuratie staat in de database van Authentik (niet in Git); de uitleg per groep en user staat in `media01/authentik/README.md`.
+
+### Initial setup via een SSH-tunnel over edge01
+
+Poort 9000 van media01 is alleen bereikbaar vanaf edge01 (firewall). Daarom een tunnel vanaf de laptop:
+
+```powershell
+ssh -N -L 127.0.0.1:9000:10.20.27.152:9000 edge01
+```
+
+Laat dat venster open en open in de browser `http://127.0.0.1:9000/`. Authentik stuurt door naar de setup. Kies het wachtwoord van `akadmin` en zet het meteen in de wachtwoordmanager (break-glass, R11).
+
+Let op: in 2026.8.5 geeft de URL `/if/flow/initial-setup/` rechtstreeks de fout "Request has been denied. Access the authentik setup by navigating to http://127.0.0.1:9000/". Open dus `/` en niet die URL. Zet een automatische vertaling in de browser uit (die maakt van "authentik" "authentic" en verandert labels).
+
+### Groepen, users, TOTP
+
+1. Directory → Groups: `pp-pending-players`, `pp-playtesters`, `pp-map-viewers`, `pp-media-users` **zonder** superuser; `pp-it-admins` **met** superuser. Vink het vakje per groep bewust aan of uit.
+2. Directory → Users → Create: user type `Internal`. `t-player`, `t-media`, `t-map`, `t-it`, `s1-admin`, `s2-admin`; ⋮ → Set password; elk in de groep uit de README. `t-pending` niet aanmaken (stap 36).
+3. Het tijdelijke wachtwoord van `s1-admin` persoonlijk doorgeven; S1 wijzigt het zelf via `/if/user/`.
+4. TOTP voor `t-it`: log in als `t-it` → `/if/user/` → Settings → MFA Devices → Enroll → TOTP. Geen screenshot van de QR-code.
+5. Vanaf nu beheer met `s2-admin` of `s1-admin`, niet met `akadmin`.
+
+### Embedded outpost
+
+Applications → Outposts → *authentik Embedded Outpost* → Edit → Advanced settings:
+
+```yaml
+authentik_host: http://auth.pixelpeak.test/
+authentik_host_browser: http://auth.pixelpeak.test/
+```
+
+### Controles
+
+```bash
+# vanaf edge01
+curl -s -o /dev/null -w "%{http_code}\n" http://10.20.27.152:9000/outpost.goauthentik.io/ping   # 204
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" http://10.20.27.152:9000/setup          # 302 naar /: setup is dicht
+```
+
+- Directory → Groups: kolom *Superuser privileges* alleen `Yes` bij `pp-it-admins` en `authentik Admins`.
+- Events → Logs: `login`, `model_created` en `password_set` voor de acties hierboven; bron-IP `10.20.27.151` (edge01).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
@@ -304,6 +377,13 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Image | Tag | Waarom deze versie | Gecontroleerd op |
 |---|---|---|---|
 | `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
+
+### game01
+
+| Image | Tag | Waarom deze versie | Gecontroleerd op |
+|---|---|---|---|
+| `docker.io/itzg/minecraft-server` | `2026.11.0` | vaste release van 09/11/2026; `2026.11.1` was pas een dag oud. Tag via `MC_IMAGE_TAG` in `.env`. | 24/11/2026 |
+| Minecraft Java (server) | `26.3` | laatste Java-release (15/09/2026), dezelfde versie als onze clients. Via `MC_VERSION` in `.env`. | 24/11/2026 |
 
 ### media01
 

@@ -1,0 +1,36 @@
+# game01: Minecraft Java-server (stap 27, p6.11). De wereldkaart komt er later bij.
+# Versie, image-tag en whitelist staan in .env (niet in Git), zie .env.example.
+# 25565 is open op het lab- en het Tailscale-adres (F07, F08); RCON staat uit en 25575 is dicht in nftables (F10).
+
+name: pixelpeak-game
+
+services:
+  minecraft:
+    image: docker.io/itzg/minecraft-server:${MC_IMAGE_TAG:?zet MC_IMAGE_TAG in .env}   # vaste release-tag, geen latest
+    restart: unless-stopped
+    environment:
+      EULA: "TRUE"
+      TYPE: VANILLA
+      VERSION: ${MC_VERSION:?zet MC_VERSION in .env}
+      MEMORY: 1792M                     # heap max 2 GB (p6.11); ~700 MB over voor de JVM binnen de limiet van 2,5 GB, anders OOM-kill
+      MAX_PLAYERS: 5
+      ONLINE_MODE: "TRUE"
+      ENABLE_WHITELIST: "TRUE"
+      ENFORCE_WHITELIST: "TRUE"
+      WHITELIST: ${MC_WHITELIST:?zet MC_WHITELIST in .env}
+      EXISTING_WHITELIST_FILE: SYNCHRONIZE   # whitelist.json volgt altijd MC_WHITELIST
+      ENABLE_RCON: "FALSE"
+      VIEW_DISTANCE: 6
+      SIMULATION_DISTANCE: 4
+      MOTD: "PixelPeak playtest (lab)"
+      SPAWN_PROTECTION: 0
+    ports:
+      - "25565:25565"
+    volumes:
+      - mc-data:/data                   # wereld blijft bewaard bij een herstart of nieuwe container
+    mem_limit: 2560m
+    cpus: 1.5
+    stop_grace_period: 60s              # tijd om de wereld netjes op te slaan
+
+volumes:
+  mc-data:
