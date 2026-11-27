@@ -44,8 +44,8 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `MGT-01` | positief | S1 | 19/11/2026 | Ocean | `ocean` met eigen ed25519-sleutel, `T-IT1` via NetBird | baseline van stap 11 op de 3 VM's; nog geen nftables (eerste uitvoering, opnieuw na stap 19) | `ssh <vm> hostname` voor edge01, media01, game01; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` | met sleutel: login lukt; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname; wachtwoord 3/3 geweigerd; root 3/3 geweigerd; `sudo` vraagt een wachtwoord | PASS | uitvoer hieronder (MGT-01, 19/11) | #13 |
 | `MGT-01` | positief | S2 | 24/11/2026 | Nicolas | `nicolas` met eigen ed25519-sleutel (passphrase), `T-PT` via NetBird | baseline van stap 11 op de 3 VM's; `~\.ssh\config` met `User nicolas`, `IdentitiesOnly yes`; nog geen nftables (opnieuw na stap 19) | `ssh <vm> 'hostname; id'` voor edge01, media01, game01; `sudo true` per VM; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` met eigen sleutel | met sleutel: login lukt, `id` toont `sudo` en `sshadmins`; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname, `id` toont `27(sudo)` en `sshadmins`; `sudo true` vraagt 3/3 een wachtwoord en lukt; wachtwoord 3/3 geweigerd; root 3/3 geweigerd | PASS | uitvoer hieronder (MGT-01, 24/11) | #47 |
 | `VPN-01` | positief | S2 | | | | | | | | | | |
-| `VPN-02` | positief | S1 | | | | | | | | | | |
-| `VPN-03` | negatief | S1 | | | | | | | | | | |
+| `VPN-02` | positief | S1 | 27/11/2026 | Nicolas (join), Ocean (serverlog) | `T-PT` met Tailscale aan en NetBird **uit**, `<S2_LOGIN>` in `group:minecraft`, Java-naam `TacticalNuke_DJ` (op de whitelist) | Minecraft draait op game01 (stap 27); Split DNS (stap 26); R-TS-02 in de policy | DNS-opzoeking van `minecraft.pixelpeak.test`; poorttest 25565 via Tailscale; controle naar het labadres `10.20.27.153:25565`; joinen op `minecraft.pixelpeak.test` | DNS geeft het Tailscale-IP van game01; 25565 via Tailscale bereikbaar, het labadres niet; join lukt | DNS `100.102.206.95`; via Tailscale `True`, `10.20.27.153:25565` `False`; serverlog: `TacticalNuke_DJ[/100.118.113.78:58297] logged in`; pad `relay "ams"` (eduroam, stap 29) | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
+| `VPN-03` | negatief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan, `<S1_LOGIN>`: tailnetlid maar **niet** in `group:minecraft` (zelfde rechten als een media-only gebruiker) | Minecraft draait op game01; R-TS-02 alleen voor `group:minecraft` | `Test-NetConnection 100.102.206.95 -Port 25565`; controle `Test-NetConnection 100.126.61.51 -Port 53` | geen verbinding naar Minecraft via Tailscale; DNS op edge01 wel (R-TS-01) | 25565: `False`; 53: `True`. Op 27/11 ook `tailscale ping game01`: `no such host` (game01 niet in de netmap) | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
 | `VPN-04` | gelaagd | S2 | | | | | | | | | | |
 | `DNS-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan (`<S1_LOGIN>`, niet in `group:minecraft`); `ocean` op edge01 voor `dig` | CoreDNS draait op edge01 (stap 25); Split DNS `pixelpeak.test` naar `100.126.61.51` in de console (stap 26) | op `T-IT1`: `Resolve-DnsName <naam>.pixelpeak.test -Type A` voor jellyfin, map, minecraft, bestaatniet en `nslookup jellyfin.pixelpeak.test 10.20.27.151`; op edge01: `dig @10.20.27.151` en `dig @100.126.61.51` | via Tailscale: jellyfin en map `100.126.61.51`, minecraft `100.102.206.95`; via het lab: jellyfin `10.20.27.151`, minecraft `10.20.27.153`; onbekende naam `NXDOMAIN` | alles zoals verwacht. Eerst gaf een onbekende naam `SERVFAIL` (hosts-plugin), opgelost met zonebestanden (ADR 0005) | PASS | uitvoer hieronder (DNS-01, 24/11); screenshots buiten de repo | #49, #50 |
 | `PRX-01` | positief | S2 | | | | | | | | | | |
@@ -65,8 +65,9 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `MAP-02` | negatief | S2 | | | | | | | | | | |
 | `MAP-03` | segmentatie | S1 | | | | | | | | | | |
 | `FAIL-01` | uitval | S2 | | | | | | | | | | |
-| `MC-01` | positief | S1 | | | | | | | | | | |
-| `MC-02` | negatief | S1 | | | | | | | | | | |
+| `MC-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` via NetBird (labpad), Minecraft Java 26.3, `FastmOcean` op de whitelist | Minecraft 26.3 draait op game01 (stap 27), whitelist uit `MC_WHITELIST` | joinen op `10.20.27.153`; een torentje bouwen; persistentie: `sudo docker compose down && sudo docker compose up -d` (zonder `-v`) en opnieuw joinen | join lukt; het bouwwerk staat er na een nieuwe container nog (volume `mc-data`) | join lukt (`FastmOcean joined the game`); torentje bij `-231 96 -220` staat er na `down`/`up -d` nog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
+| `MC-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT` via Tailscale (zie `VPN-02`), `TacticalNuke_DJ` op de whitelist | idem; NetBird uit | joinen op `minecraft.pixelpeak.test` | join lukt via Tailscale | eerst geweigerd op versie (launcher niet op 26.3); met een installatie op exact 26.3: join lukt, chatbericht `<TacticalNuke_DJ> hallo` in de serverlog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
+| `MC-02` | negatief | S1 | 24/11 en 27/11/2026 | Ocean | `T-IT1` via Tailscale, niet in `group:minecraft` (niet-toegelaten); `T-IT1` via het lab met een naam die niet op de whitelist staat; `T-LAB` (Proxmox-shell) | RCON uit (`ENABLE_RCON=false`) en 25575 dicht in nftables (F10) | via Tailscale: zie `VPN-03`; whitelist: `FastmOcean` tijdelijk uit `MC_WHITELIST`, `sudo docker compose up -d`, joinen; RCON: `timeout 3 bash -c "</dev/tcp/10.20.27.153/25575"` en ter controle 25565 | geen toegang via Tailscale; join geweigerd door de whitelist; RCON niet bereikbaar | Tailscale: `False`; whitelist: `You are not white-listed on this server!` (daarna naam teruggezet); RCON `timeout`, 25565 `open` | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
 
 ## Bewijs (geredigeerde uitvoer)
 
@@ -165,3 +166,36 @@ edge01$ nc -zv -w3 <ip> <poort>
 media01$ sudo nft list table inet hostfw | grep F04   ->  counter packets 11 bytes 620 drop
 game01$  sudo nft list table inet hostfw | grep F06   ->  counter packets 5 bytes 284 drop
 ```
+
+### Minecraft: MC-01, MC-02, VPN-02, VPN-03 (24/11 en 27/11/2026)
+
+```text
+24/11, Ocean, T-IT1 (NetBird, labpad), FastmOcean:
+  join op 10.20.27.153 lukt                    serverlog: FastmOcean joined the game
+  torentje bij -231 96 -220, dan op game01: sudo docker compose down && sudo docker compose up -d
+  opnieuw joinen: torentje staat er nog         (nieuwe container, zelfde volume mc-data)
+  FastmOcean uit MC_WHITELIST + up -d, joinen:  You are not white-listed on this server!
+
+24/11, Ocean, T-IT1 met Tailscale (<S1_LOGIN>, niet in group:minecraft):
+  Test-NetConnection 100.102.206.95 -Port 25565   False      (VPN-03)
+  Test-NetConnection 100.126.61.51 -Port 53       True
+27/11:  tailscale ping game01                    error looking up IP of "game01": no such host
+
+27/11, Ocean, T-LAB (Proxmox-shell):
+  timeout 3 bash -c "</dev/tcp/10.20.27.153/25575" && echo open || echo timeout    -> timeout
+  timeout 3 bash -c "</dev/tcp/10.20.27.153/25565" && echo open || echo timeout    -> open
+
+27/11, Nicolas, T-PT op eduroam, Tailscale aan, NetBird uit (VPN-02, MC-01 remote), zoals gemeld door Nicolas:
+  DNS minecraft.pixelpeak.test                              100.102.206.95
+  25565 via Tailscale                                       True
+  10.20.27.153:25565 (labadres, NetBird uit)                False
+game01$ sudo docker compose logs minecraft | grep Tactical     (tijden in UTC)
+  [08:25:37] [User Authenticator #2/INFO]: UUID of player TacticalNuke_DJ is 3c2246c1-...
+  [08:25:41] [Server thread/INFO]: TacticalNuke_DJ[/100.118.113.78:58297] logged in with entity id 363 at (-225.5, 95.0, -213.5)
+  [08:25:41] [Server thread/INFO]: System chat: TacticalNuke_DJ joined the game
+  [08:27:19] [Server thread/INFO]: <TacticalNuke_DJ> hallo
+game01$ tailscale status
+  100.118.113.78  nicolaslaptop  nicolashongerloot@  windows  active; relay "ams"
+```
+
+Het bron-IP in de serverlog is het Tailscale-adres van `nicolaslaptop`: de join kwam via de tailnet, niet via het lab.
