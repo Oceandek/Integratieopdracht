@@ -24,7 +24,7 @@ De opdracht vraagt één gecontroleerde project-tailnet voor het team (p6.4). We
 
 ## Policy
 
-De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoerd op 16/11/2026 (stap 22). De logins staan hier als placeholder: `<S1_LOGIN>` = Ocean, `<S2_LOGIN>` = Nicolas.
+De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoerd op 16/11/2026 (stap 22), aangescherpt op 27/11/2026 (stap 29, zie *Aanscherping* hieronder). De logins staan hier als placeholder: `<S1_LOGIN>` = Ocean, `<S2_LOGIN>` = Nicolas.
 
 ```jsonc
 {
@@ -37,17 +37,20 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
     "tag:game":  ["autogroup:admin"]
   },
   "acls": [
-    // R-TS-01 (F02): elk tailnetlid -> DNS en Traefik op edge01. Authentik beslist daarna.
-    { "action": "accept", "src": ["autogroup:member"], "dst": ["tag:edge:53,80"] },
+    // R-TS-01 (F02): elk tailnetlid -> DNS (TCP en UDP 53) en Traefik (alleen TCP 80) op edge01. Authentik beslist daarna.
+    { "action": "accept", "src": ["autogroup:member"], "proto": "tcp", "dst": ["tag:edge:53,80"] },
+    { "action": "accept", "src": ["autogroup:member"], "proto": "udp", "dst": ["tag:edge:53"] },
     // R-TS-02 (F08): alleen de Minecraft-groep -> TCP/25565 op game01.
     { "action": "accept", "src": ["group:minecraft"], "proto": "tcp", "dst": ["tag:game:25565"] }
     // Al de rest: deny by omission (F09, F12, F13).
   ],
   "tests": [
     { "src": "<S2_LOGIN>", "accept": ["tag:edge:80", "tag:edge:53", "tag:game:25565"],
-      "deny": ["tag:game:22", "tag:game:8082", "tag:media:22", "tag:media:8096", "tag:media:9000"] },
+      "deny": ["tag:game:22", "tag:game:8082", "tag:game:25575", "tag:media:22", "tag:media:8096",
+               "tag:media:9000", "tag:media:5432", "tag:edge:22"] },
     { "src": "<S1_LOGIN>", "accept": ["tag:edge:80", "tag:edge:53"],
-      "deny": ["tag:game:25565", "tag:game:22", "tag:media:8096", "tag:edge:22"] }
+      "deny": ["tag:game:25565", "tag:game:22", "tag:game:8082", "tag:media:8096", "tag:media:9000", "tag:edge:22"] },
+    { "src": "<S1_LOGIN>", "proto": "udp", "accept": ["tag:edge:53"], "deny": ["tag:edge:80"] }
   ]
 }
 ```
@@ -56,7 +59,7 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
 
 | Regel | Bron | Doel | Reden | Stroom / test |
 |---|---|---|---|---|
-| R-TS-01 | elk tailnetlid (`autogroup:member`) | `tag:edge` poort 53 en 80 | iedere tailnetgebruiker mag de interne DNS en Traefik bereiken; dat geeft nog geen applicatierechten, want Authentik beslist daarna (p6.4) | F02, `VPN-01`, `DNS-01` |
+| R-TS-01 | elk tailnetlid (`autogroup:member`) | `tag:edge` TCP 53 en 80, UDP 53 | iedere tailnetgebruiker mag de interne DNS en Traefik bereiken; dat geeft nog geen applicatierechten, want Authentik beslist daarna (p6.4) | F02, `VPN-01`, `DNS-01` |
 | R-TS-02 | `group:minecraft` | `tag:game` TCP/25565 | de enige gebruikersautorisatie in Tailscale: alleen playtesters bereiken Minecraft (p6.4) | F08, `VPN-02` |
 | (geen regel) | iedereen | al de rest, ook SSH en de backends | deny by omission: lid zijn van de tailnet geeft geen toegang tot alle nodes of poorten (p6.3) | F09, F12, F13, `VPN-03`, `VPN-04` |
 
@@ -64,6 +67,19 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
 - **Verwijderd:** de standaard `grants`-regel van `*` naar `*` (iedereen mag alles) en het `ssh`-blok (Tailscale SSH). Regels tellen op, dus zolang de allow-all bestond, sloot de rest niets af. SSH loopt alleen via het labnet. Zie ADR 0004.
 - **Het `tests`-blok** bevat positieve en negatieve tests per gebruiker (p6.4). Tailscale voert ze bij elke Save uit en weigert een policy die een test breekt. Bij de eerste Save slaagden alle tests.
 - **Geen subnetroutes en geen exit node** (p6.4): geen enkele node adverteert routes.
+
+### Aanscherping (stap 29, 27/11/2026)
+
+Controle van de policy in de console: identiek aan de versie hierboven van stap 22. Geen `*`, geen `autogroup:internet`, geen `autoApprovers` (subnetroutes of exit node), geen `ssh`-blok. Toch twee zwakke plekken:
+
+| | Voor (stap 22) | Na (stap 29) | Waarom |
+|---|---|---|---|
+| R-TS-01 | één regel zonder `proto` naar `tag:edge:53,80`: elk protocol op beide poorten, dus ook UDP/80 | twee regels: TCP 53 en 80, UDP alleen 53 | DNS gebruikt UDP en TCP op 53, Traefik alleen TCP op 80. UDP/80 hebben we niet nodig (least privilege, p6.3). |
+| tests S2 | deny op 5 poorten | ook `tag:game:25575` (RCON), `tag:media:5432` (database), `tag:edge:22` | de poorten die sinds stap 18 en 27 bestaan, en SSH op edge01: lid zijn geeft er geen toegang toe |
+| tests S1 | deny op 4 poorten | ook `tag:game:8082` (kaart), `tag:media:9000` (Authentik) | backends alleen via edge01, nooit rechtstreeks via de tailnet |
+| test UDP | - | `proto: udp`: UDP/53 accept, UDP/80 deny | bewijst dat de opsplitsing van R-TS-01 werkt |
+
+Bij Save voerde Tailscale alle tests uit; de policy werd aanvaard. Controle na de wijziging vanaf de laptop van S1: `nslookup jellyfin.pixelpeak.test 100.126.61.51` geeft `100.126.61.51` (UDP 53 werkt). `curl http://100.126.61.51/` geeft `000`, maar op edge01 luistert nog niets op poort 80 (`ss -tln`): Traefik start pas in stap 32. TCP/80 via de tailnet testen we daar met `VPN-01`.
 
 ## Split DNS
 
