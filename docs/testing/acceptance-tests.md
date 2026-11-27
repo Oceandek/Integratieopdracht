@@ -39,8 +39,8 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | ID | Type | Eigenaar | Datum | Uitvoerder | Identiteit/toestel | Preconditie | Actie | Verwacht | Werkelijk | Status | Bewijs | Issue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `PVE-01` | resource | S1 | 20/11/2026 | Ocean | `root@pam` in de Proxmox-shell (GUI), `T-IT1` via NetBird | 3 VM's draaien, baseline + Docker + Tailscale, nog geen containers (eerste meting) | `qm config 101/102/103` (cores, memory, balloon, scsi0), `pvesm status`, `df -h /`, `zfs get volsize,refreservation,used` | samen 5 vCPU en 10,5 GiB RAM, ballooning uit, disks 8/24/12 GiB, minstens 15 GB vrij (p4.1) | 5 vCPU; 1536 + 5632 + 3584 MB = 10,5 GiB; `balloon: 0` 3/3; disks 8/24/12 GiB; `local-zfs` 6,6 GiB gebruikt en 60,4 GiB vrij (storage is `sparse`, zie resource-budget.md); `/` 61 GiB vrij | PASS | uitvoer hieronder (PVE-01, 20/11); screenshot buiten de repo | #46 |
-| `SEC-01` | negatief | S1 | | | | | | | | | | |
-| `SEC-02` | negatief | S1 | | | | | | | | | | |
+| `SEC-01` | negatief | S1 | 24/11/2026 | Ocean | `T-LAB` (Proxmox-shell, bash `/dev/tcp`), `T-OUT` (gsm op 4G, geen Tailscale), `T-IT1` (laptop, NetBird), `ocean` op edge01 | firewall van stap 18 actief; tijdelijke listeners `python3 -m http.server` op media01:8096 en game01:8082 (nog geen diensten) | vanaf T-LAB naar `.152:8096`, `.153:8082`, `.152:9000`, `.151/.152/.153:22` en `.151:53`; vanaf T-IT1 naar `.152:8096`, `.153:8082`, `.152:9000`; vanaf T-OUT `http://10.20.27.151`; vanaf edge01 (DMZ) naar de listeners en naar `.152:22`, `.153:22`, `.152:5432` | Guest en IT-laptop bereiken geen backendpoort; T-OUT bereikt het lab niet; edge01 bereikt de backends, maar niet SSH of 5432 van de andere VM's; DNS op edge01 open voor het lab | T-LAB: alle backends en SSH timeout, 53 open; T-IT1: backends geblokkeerd; T-OUT: pagina laadt niet; edge01: listeners succeeded, 22 en 5432 timeout. Tellers: F04 11 pakketten, F06 5 | PASS | uitvoer hieronder (SEC-01/SEC-02, 24/11); screenshot buiten de repo | #55 |
+| `SEC-02` | negatief | S1 | 24/11/2026 | Ocean | `T-LAB` (Proxmox-shell, geen IT-bron-IP) | firewall van stap 18 actief; SSH alleen vanaf `10.21.2.100` (F11) | `ssh ocean@10.20.27.151` en een poorttest op 22 naar de 3 VM's | geen SSH-verbinding: timeout | `ssh: connect to host 10.20.27.151 port 22: Connection timed out` (exit 255); poort 22 op `.151`, `.152`, `.153`: timeout | PASS | uitvoer hieronder (SEC-01/SEC-02, 24/11); screenshot buiten de repo | #55 |
 | `MGT-01` | positief | S1 | 19/11/2026 | Ocean | `ocean` met eigen ed25519-sleutel, `T-IT1` via NetBird | baseline van stap 11 op de 3 VM's; nog geen nftables (eerste uitvoering, opnieuw na stap 19) | `ssh <vm> hostname` voor edge01, media01, game01; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` | met sleutel: login lukt; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname; wachtwoord 3/3 geweigerd; root 3/3 geweigerd; `sudo` vraagt een wachtwoord | PASS | uitvoer hieronder (MGT-01, 19/11) | #13 |
 | `MGT-01` | positief | S2 | 24/11/2026 | Nicolas | `nicolas` met eigen ed25519-sleutel (passphrase), `T-PT` via NetBird | baseline van stap 11 op de 3 VM's; `~\.ssh\config` met `User nicolas`, `IdentitiesOnly yes`; nog geen nftables (opnieuw na stap 19) | `ssh <vm> 'hostname; id'` voor edge01, media01, game01; `sudo true` per VM; negatief: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password <vm>` en `ssh root@<lab-IP>` met eigen sleutel | met sleutel: login lukt, `id` toont `sudo` en `sshadmins`; met wachtwoord of als root: `Permission denied (publickey)` | met sleutel 3/3 binnen, juiste hostname, `id` toont `27(sudo)` en `sshadmins`; `sudo true` vraagt 3/3 een wachtwoord en lukt; wachtwoord 3/3 geweigerd; root 3/3 geweigerd | PASS | uitvoer hieronder (MGT-01, 24/11) | #47 |
 | `VPN-01` | positief | S2 | | | | | | | | | | |
@@ -139,4 +139,29 @@ rpool/ROOT/pve-1  66G  4.6G  61G  8% /
 vm-101-disk-0  volsize 8G   refreservation none  used 1.80G
 vm-102-disk-0  volsize 24G  refreservation none  used 2.06G
 vm-103-disk-0  volsize 12G  refreservation none  used 1.87G
+```
+
+### SEC-01 en SEC-02 (24/11/2026, Ocean, `T-LAB`, `T-IT1`, `T-OUT`, edge01)
+
+```text
+T-LAB (Proxmox-shell): timeout 3 bash -c "</dev/tcp/<ip>/<poort>"
+T-LAB -> 10.20.27.152:8096: timeout
+T-LAB -> 10.20.27.153:8082: timeout
+T-LAB -> 10.20.27.152:9000: timeout
+T-LAB -> 10.20.27.151:22: timeout
+T-LAB -> 10.20.27.152:22: timeout
+T-LAB -> 10.20.27.153:22: timeout
+T-LAB -> 10.20.27.151:53: open
+T-LAB$ ssh ocean@10.20.27.151
+ssh: connect to host 10.20.27.151 port 22: Connection timed out          (exit 255, SEC-02)
+
+T-IT1 (laptop, 10.21.2.100) -> .152:8096 / .153:8082 / .152:9000: False    (.152:22 en .151:53: True)
+T-OUT (gsm op 4G, geen Tailscale) -> http://10.20.27.151: laadt niet
+
+edge01$ nc -zv -w3 <ip> <poort>
+10.20.27.152 8096: succeeded      10.20.27.153 8082: succeeded
+10.20.27.152 22: timed out        10.20.27.153 22: timed out      10.20.27.152 5432: timed out
+
+media01$ sudo nft list table inet hostfw | grep F04   ->  counter packets 11 bytes 620 drop
+game01$  sudo nft list table inet hostfw | grep F06   ->  counter packets 5 bytes 284 drop
 ```
