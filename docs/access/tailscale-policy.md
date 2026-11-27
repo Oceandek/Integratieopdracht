@@ -24,7 +24,7 @@ De opdracht vraagt één gecontroleerde project-tailnet voor het team (p6.4). We
 
 ## Policy
 
-De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoerd op 16/11/2026 (stap 22). De logins staan hier als placeholder: `<S1_LOGIN>` = Ocean, `<S2_LOGIN>` = Nicolas.
+De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoerd op 16/11/2026 (stap 22), aangescherpt op 27/11/2026 (stap 29, zie *Aanscherping* hieronder). De logins staan hier als placeholder: `<S1_LOGIN>` = Ocean, `<S2_LOGIN>` = Nicolas.
 
 ```jsonc
 {
@@ -37,17 +37,20 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
     "tag:game":  ["autogroup:admin"]
   },
   "acls": [
-    // R-TS-01 (F02): elk tailnetlid -> DNS en Traefik op edge01. Authentik beslist daarna.
-    { "action": "accept", "src": ["autogroup:member"], "dst": ["tag:edge:53,80"] },
+    // R-TS-01 (F02): elk tailnetlid -> DNS (TCP en UDP 53) en Traefik (alleen TCP 80) op edge01. Authentik beslist daarna.
+    { "action": "accept", "src": ["autogroup:member"], "proto": "tcp", "dst": ["tag:edge:53,80"] },
+    { "action": "accept", "src": ["autogroup:member"], "proto": "udp", "dst": ["tag:edge:53"] },
     // R-TS-02 (F08): alleen de Minecraft-groep -> TCP/25565 op game01.
     { "action": "accept", "src": ["group:minecraft"], "proto": "tcp", "dst": ["tag:game:25565"] }
     // Al de rest: deny by omission (F09, F12, F13).
   ],
   "tests": [
     { "src": "<S2_LOGIN>", "accept": ["tag:edge:80", "tag:edge:53", "tag:game:25565"],
-      "deny": ["tag:game:22", "tag:game:8082", "tag:media:22", "tag:media:8096", "tag:media:9000"] },
+      "deny": ["tag:game:22", "tag:game:8082", "tag:game:25575", "tag:media:22", "tag:media:8096",
+               "tag:media:9000", "tag:media:5432", "tag:edge:22"] },
     { "src": "<S1_LOGIN>", "accept": ["tag:edge:80", "tag:edge:53"],
-      "deny": ["tag:game:25565", "tag:game:22", "tag:media:8096", "tag:edge:22"] }
+      "deny": ["tag:game:25565", "tag:game:22", "tag:game:8082", "tag:media:8096", "tag:media:9000", "tag:edge:22"] },
+    { "src": "<S1_LOGIN>", "proto": "udp", "accept": ["tag:edge:53"], "deny": ["tag:edge:80"] }
   ]
 }
 ```
@@ -56,7 +59,7 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
 
 | Regel | Bron | Doel | Reden | Stroom / test |
 |---|---|---|---|---|
-| R-TS-01 | elk tailnetlid (`autogroup:member`) | `tag:edge` poort 53 en 80 | iedere tailnetgebruiker mag de interne DNS en Traefik bereiken; dat geeft nog geen applicatierechten, want Authentik beslist daarna (p6.4) | F02, `VPN-01`, `DNS-01` |
+| R-TS-01 | elk tailnetlid (`autogroup:member`) | `tag:edge` TCP 53 en 80, UDP 53 | iedere tailnetgebruiker mag de interne DNS en Traefik bereiken; dat geeft nog geen applicatierechten, want Authentik beslist daarna (p6.4) | F02, `VPN-01`, `DNS-01` |
 | R-TS-02 | `group:minecraft` | `tag:game` TCP/25565 | de enige gebruikersautorisatie in Tailscale: alleen playtesters bereiken Minecraft (p6.4) | F08, `VPN-02` |
 | (geen regel) | iedereen | al de rest, ook SSH en de backends | deny by omission: lid zijn van de tailnet geeft geen toegang tot alle nodes of poorten (p6.3) | F09, F12, F13, `VPN-03`, `VPN-04` |
 
@@ -64,6 +67,19 @@ De policy staat in de admin console (*Access controls*) van de tailnet. Ingevoer
 - **Verwijderd:** de standaard `grants`-regel van `*` naar `*` (iedereen mag alles) en het `ssh`-blok (Tailscale SSH). Regels tellen op, dus zolang de allow-all bestond, sloot de rest niets af. SSH loopt alleen via het labnet. Zie ADR 0004.
 - **Het `tests`-blok** bevat positieve en negatieve tests per gebruiker (p6.4). Tailscale voert ze bij elke Save uit en weigert een policy die een test breekt. Bij de eerste Save slaagden alle tests.
 - **Geen subnetroutes en geen exit node** (p6.4): geen enkele node adverteert routes.
+
+### Aanscherping (stap 29, 27/11/2026)
+
+Controle van de policy in de console: identiek aan de versie hierboven van stap 22. Geen `*`, geen `autogroup:internet`, geen `autoApprovers` (subnetroutes of exit node), geen `ssh`-blok. Toch twee zwakke plekken:
+
+| | Voor (stap 22) | Na (stap 29) | Waarom |
+|---|---|---|---|
+| R-TS-01 | één regel zonder `proto` naar `tag:edge:53,80`: elk protocol op beide poorten, dus ook UDP/80 | twee regels: TCP 53 en 80, UDP alleen 53 | DNS gebruikt UDP en TCP op 53, Traefik alleen TCP op 80. UDP/80 hebben we niet nodig (least privilege, p6.3). |
+| tests S2 | deny op 5 poorten | ook `tag:game:25575` (RCON), `tag:media:5432` (database), `tag:edge:22` | de poorten die sinds stap 18 en 27 bestaan, en SSH op edge01: lid zijn geeft er geen toegang toe |
+| tests S1 | deny op 4 poorten | ook `tag:game:8082` (kaart), `tag:media:9000` (Authentik) | backends alleen via edge01, nooit rechtstreeks via de tailnet |
+| test UDP | - | `proto: udp`: UDP/53 accept, UDP/80 deny | bewijst dat de opsplitsing van R-TS-01 werkt |
+
+Bij Save voerde Tailscale alle tests uit; de policy werd aanvaard. Controle na de wijziging vanaf de laptop van S1: `nslookup jellyfin.pixelpeak.test 100.126.61.51` geeft `100.126.61.51` (UDP 53 werkt). `curl http://100.126.61.51/` geeft `000`, maar op edge01 luistert nog niets op poort 80 (`ss -tln`): Traefik start pas in stap 32. TCP/80 via de tailnet testen we daar met `VPN-01`.
 
 ## Split DNS
 
@@ -86,7 +102,73 @@ De policy laat dit toe via R-TS-01 (elk tailnetlid naar `tag:edge` poort 53). Ee
 
 ## Padanalyse en zichtbaarheid
 
-_In te vullen in stap 29._
+Gemeten op 27/11/2026 (stap 29) zonder een pad af te dwingen: geen DERP-regio's uitgezet, geen poorten op een router opengezet, geen peer relay ingesteld (p6.4, p14). Publieke IP's staan hier als `x.x.x.x` (p10).
+
+### Metingen
+
+| # | Van → naar | NAT volgens `tailscale netcheck` | Pad volgens `tailscale ping` |
+|---|---|---|---|
+| 1 | laptop S1 (thuis, wifi achter de thuisrouter) → edge01 | laptop: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams` | 6 pings `via DERP(fra)`, geen direct pad |
+| 2 | edge01 (lab, achter de campus-NAT) → laptop S1 | edge01: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams`, home-DERP `fra`, geen peer relay | 4 pings `via DERP(ams)`, daarna `via x.x.x.x:41641` (direct) |
+| 3 | laptop S1 → edge01, meteen na meting 2 | idem 1 | `via x.x.x.x:41641` in 25 ms; `tailscale status`: `active; direct` (via DERP was het 42 ms) |
+| 4 | laptop S2 (`T-PT`, campus op eduroam, NetBird uit) → game01, tijdens `VPN-02` | laptop S2: `UDP: false`, geen publiek adres gevonden, `MappingVariesByDestIP` en PortMapping leeg, dichtste DERP `ams`; game01: home-DERP `ams` | heel de speelsessie `relay "ams"` (`tailscale status` op game01), nooit direct |
+
+```text
+laptop> tailscale ping edge01                  (meting 1)
+pong from edge01 (100.126.61.51) via DERP(fra) in 133ms
+pong from edge01 (100.126.61.51) via DERP(fra) in 46ms
+...
+pong from edge01 (100.126.61.51) via DERP(fra) in 42ms
+
+edge01$ tailscale status --json | grep -m2 Relay
+    "Relay": "fra",
+    "PeerRelay": "",
+edge01$ tailscale ping -c 10 ocean               (meting 2)
+pong from ocean (100.120.166.90) via DERP(ams) in 95ms
+pong from ocean (100.120.166.90) via DERP(ams) in 32ms
+pong from ocean (100.120.166.90) via DERP(ams) in 31ms
+pong from ocean (100.120.166.90) via DERP(ams) in 40ms
+pong from ocean (100.120.166.90) via x.x.x.x:41641 in 40ms
+
+laptop> tailscale ping edge01                  (meting 3)
+pong from edge01 (100.126.61.51) via x.x.x.x:41641 in 25ms
+laptop> tailscale status
+100.126.61.51   edge01  tagged-devices  linux    active; direct x.x.x.x:41641
+
+T-PT> tailscale netcheck                (meting 4, eduroam, door S2)
+        * UDP: false
+        * IPv4: (no addr found)
+        * IPv6: (no addr found)
+        * MappingVariesByDestIP:
+        * PortMapping:
+        * Nearest DERP: Amsterdam
+game01$ tailscale status                (tijdens de join van S2)
+100.118.113.78  nicolaslaptop  nicolashongerloot@  windows  active; relay "ams", tx 3000316 rx 1498516
+```
+
+`tailscale ping game01` vanaf de laptop van S1 geeft `no such host`: S1 zit niet in `group:minecraft`, dus game01 staat niet in de netmap van S1. Dat is de policy die werkt (zelfde reden als `VPN-03`), geen fout. Het pad naar game01 is daarom gemeten bij S2, die wel in `group:minecraft` zit (meting 4).
+
+### Verklaring
+
+- **Twee situaties, twee uitkomsten:** thuis eerst DERP en daarna direct (meting 1-3), op eduroam blijvend DERP (meting 4). Beide zijn normaal en niets is geforceerd.
+- **Thuis en in het lab: een "makkelijke" NAT.** `MappingVariesByDestIP: false` betekent dat de NAT voor elke bestemming dezelfde externe poort gebruikt. Een direct pad is dan mogelijk.
+- **Waarom eerst DERP:** Tailscale start altijd via DERP en probeert ondertussen een direct pad (hole punching). Een DERP-pakket gaat naar de home-DERP van de **ontvanger**: naar edge01 via `fra`, naar de laptop via `ams`. Daarom zag de laptop `fra`, al ligt `ams` dichter.
+- **Waarom het direct pad pas na meting 2 kwam:** vanaf de laptop alleen lukte het niet. Toen edge01 zelf pingde, lukte het na 4 pings, en daarna bleef het pad ook vanaf de laptop direct. Hypothese: de campusfirewall laat geen ongevraagd inkomend UDP toe, maar wel antwoorden zodra edge01 eerst zelf UDP naar buiten stuurt. De metingen passen daarbij; bewijzen kunnen we het niet, want de campusfirewall is niet van ons (p14).
+- **Waarom eduroam altijd DERP geeft:** `UDP: false` betekent dat eduroam geen uitgaand UDP doorlaat. Zonder UDP geen STUN (daarom geen publiek adres en lege NAT-velden) en geen WireGuard over UDP, dus ook geen hole punching. Tailscale valt dan terug op DERP over HTTPS (TCP 443), naar de home-DERP van game01, `ams`. Minecraft werkte toch gewoon (`VPN-02` PASS).
+- **Poort 41641:** de campus-NAT behoudt de bronpoort 41641 van edge01. Onze nftables-regel `udp dport 41641 accept` op edge01 (stap 18) laat de directe pakketten binnen.
+- **Direct of DERP maakt voor de beveiliging geen verschil:** het verkeer is in beide gevallen end-to-end versleuteld met WireGuard. DERP is alleen trager (hier 42 ms tegen 25 ms).
+
+### Zichtbaarheid
+
+| Waarnemer | Ziet | Ziet niet |
+|---|---|---|
+| lokaal netwerk (thuisrouter, campusnetwerk) | verbindingen naar de Tailscale-coördinatieserver en naar DERP (HTTPS), of UDP naar een peer-endpoint (bij ons poort 41641); de poorten, het tijdstip en de hoeveelheid | de inhoud, met welk tailnetadres of welke dienst we praten, dat het Minecraft is |
+| ISP | de buitenste IP's (thuis-IP, campus-IP of een DERP-server), het tijdstip en de hoeveelheid | de inhoud en de dienst |
+| Tailscale-coördinatie | wie we zijn (GitHub-login), onze devices en hun public keys, de endpoints (publieke IP's en poorten), wie online is, de policy | de inhoud van het verkeer: de private keys blijven op het toestel |
+| DERP-relay (`fra`, `ams`) | welke twee nodes (public keys) verkeer uitwisselen, de versleutelde WireGuard-pakketten, het tijdstip en de hoeveelheid | de inhoud |
+| bestemmingsdienst (game01, Minecraft) | het Tailscale-IP (`100.x`) van de speler, de Minecraft-naam, joins en leaves, wat de speler in het spel doet | het lokale IP, het publieke IP en de ISP van de speler |
+
+Gevolg voor het ontwerp: omdat de coördinatieserver de identiteit ziet, werkt elk lid met een eigen GitHub-account en niet met een gedeelde login (p6.4).
 
 ## Offboarding en opkuis na de opdracht
 
