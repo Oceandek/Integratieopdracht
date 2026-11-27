@@ -1,4 +1,4 @@
-# edge01: CoreDNS (stap 25). Traefik komt erbij in stap 30 (S2).
+# edge01: CoreDNS (stap 25) en Traefik (config stap 30, gestart in stap 32).
 # Echte waarden staan in .env (niet in Git), zie .env.example.
 
 name: pixelpeak-edge
@@ -15,3 +15,23 @@ services:
     restart: unless-stopped
     mem_limit: 128m
     cpus: 0.25
+
+  traefik:
+    image: docker.io/library/traefik:v3.7.19   # vaste versie, lokaal getest in stap 30 (geen latest)
+    restart: unless-stopped
+    ports:
+      - "10.20.27.151:80:80"                   # entrypoint lab
+      - "${EDGE_TS_IP:?zet EDGE_TS_IP in .env}:80:8081"   # entrypoint tailnet; 8082 (ping) niet publiceren
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+    # geen docker.sock: de file provider volstaat, de backends draaien op andere VM's
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
