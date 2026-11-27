@@ -234,6 +234,111 @@ dig @10.20.27.151 bestaatniet.pixelpeak.test | grep status   # NXDOMAIN
 
 Op een Windows-client met Tailscale: `Resolve-DnsName jellyfin.pixelpeak.test` (niet `nslookup`, dat negeert Split DNS).
 
+## 8. media01 (stap 31)
+
+Voorwaarden: baseline, Docker, deployment (sectie 1-3) en de firewall (stap 18-19): de backendpoorten mogen pas open als alleen edge01 ze bereikt.
+
+### Code, mappen en testmedia
+
+```bash
+sudo pp-deploy <branch of main> && cd /opt/pixelpeak/media01
+sudo mkdir -p authentik/data authentik/custom-templates
+sudo chown -R 1000:1000 authentik/data authentik/custom-templates   # Authentik draait als uid 1000
+sudo mkdir -p "/srv/media/films/Brementown Musicians (1935)"
+sudo curl -L -o "/srv/media/films/Brementown Musicians (1935)/Brementown Musicians (1935).mp4" "https://archive.org/download/pdcartooncollection/Brementown%20Musicians%20UB%20Iwerks%20ComiColor.mp4"
+sudo sha256sum /srv/media/films/*/*.mp4      # moet gelijk zijn aan de waarde in media01/README.md
+du -sh /srv/media                            # ruim onder 1 GB (p6.8)
+```
+
+De `curl`-regel bewust op één regel: een regelbreuk bij het plakken kan een deel van een commando doen wegvallen.
+
+### `.env` aanmaken (alleen op de VM, nooit in Git)
+
+```bash
+sudo cp .env.example .env && sudo chmod 600 .env
+sudo sed -i "s|^PG_PASS=.*|PG_PASS=$(openssl rand -base64 36 | tr -d '\n/+=')|" .env
+sudo sed -i "s|^AUTHENTIK_SECRET_KEY=.*|AUTHENTIK_SECRET_KEY=$(openssl rand -base64 60 | tr -d '\n')|" .env
+sudo grep -c CHANGE_ME .env                  # 0: beide secrets ingevuld, zonder ze te tonen
+ls -l .env                                   # -rw------- root root
+sudo git -C /opt/pixelpeak status --short    # leeg: .env wordt door .gitignore genegeerd
+```
+
+| Variabele | Inhoud |
+|---|---|
+| `PG_DB`, `PG_USER` | naam van de database en de gebruiker (`authentik`), uit `.env.example` |
+| `PG_PASS` | willekeurig wachtwoord van PostgreSQL, gemaakt met `openssl rand` |
+| `AUTHENTIK_SECRET_KEY` | willekeurige sleutel van Authentik, gemaakt met `openssl rand`; nooit meer wijzigen, anders zijn sessies en tokens ongeldig |
+| `AUTHENTIK_TAG`, `JELLYFIN_TAG` | vaste versies (zie Versietabel), al ingevuld in `.env.example` |
+
+Toon de inhoud van `.env` nooit (geen `cat .env`, niet in een screenshot, p10).
+
+### Starten
+
+```bash
+sudo docker compose config --quiet && echo "compose OK"
+sudo docker compose up -d
+```
+
+De eerste keer duurt het downloaden van de images lang (24/11/2026: Authentik ± 9 minuten, Jellyfin ± 7 minuten). Daarna doet Authentik bij de eerste start de database-migraties en blueprints: tot die klaar zijn geeft poort 9000 een `503`. Wacht tot `docker compose ps` alles als `healthy` toont.
+
+### Controles
+
+```bash
+sudo docker compose ps                                         # 6 containers healthy
+sudo ss -tlnp | grep -E ':(9000|8096|8080|8081|5432) '         # alleen 10.20.27.152, geen 5432, geen 0.0.0.0
+sudo docker network inspect pixelpeak-media_db -f '{{.Internal}} {{range .Containers}}{{.Name}} {{end}}'
+#   true + alleen postgresql, server, worker
+sudo docker stats --no-stream                                  # ruim onder de mem_limits
+```
+
+Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{http_code}\n" http://10.20.27.152:$p/; done` geeft `9000 302`, `8096 302`, `8080 200`, `8081 200`. Vanaf een laptop geeft `Test-NetConnection 10.20.27.152 -Port 8096` `False` (firewall).
+
+**Na de eerste start:** Authentik staat op `/setup`. Wie die pagina als eerste opent, kiest het wachtwoord van `akadmin`. Doe de initial setup (stap 35) voor Traefik de route `auth.pixelpeak.test` opent (stap 32).
+
+## 11. Authentik (stap 35)
+
+Voorwaarden: de media01-stack draait en Authentik staat op `/setup` (sectie 8). Traefik op edge01 heeft de route `auth.pixelpeak.test` nog **niet** open: zo kan niemand anders in het lab of op de tailnet de setup als eerste doen. De configuratie staat in de database van Authentik (niet in Git); de uitleg per groep en user staat in `media01/authentik/README.md`.
+
+### Initial setup via een SSH-tunnel over edge01
+
+Poort 9000 van media01 is alleen bereikbaar vanaf edge01 (firewall). Daarom een tunnel vanaf de laptop:
+
+```powershell
+ssh -N -L 127.0.0.1:9000:10.20.27.152:9000 edge01
+```
+
+Laat dat venster open en open in de browser `http://127.0.0.1:9000/`. Authentik stuurt door naar de setup. Kies het wachtwoord van `akadmin` en zet het meteen in de wachtwoordmanager (break-glass, R11).
+
+Let op: in 2026.8.5 geeft de URL `/if/flow/initial-setup/` rechtstreeks de fout "Request has been denied. Access the authentik setup by navigating to http://127.0.0.1:9000/". Open dus `/` en niet die URL. Zet een automatische vertaling in de browser uit (die maakt van "authentik" "authentic" en verandert labels).
+
+### Groepen, users, TOTP
+
+1. Directory → Groups: `pp-pending-players`, `pp-playtesters`, `pp-map-viewers`, `pp-media-users` **zonder** superuser; `pp-it-admins` **met** superuser. Vink het vakje per groep bewust aan of uit.
+2. Directory → Users → Create: user type `Internal`. `t-player`, `t-media`, `t-map`, `t-it`, `s1-admin`, `s2-admin`; ⋮ → Set password; elk in de groep uit de README. `t-pending` niet aanmaken (stap 36).
+3. Het tijdelijke wachtwoord van `s1-admin` persoonlijk doorgeven; S1 wijzigt het zelf via `/if/user/`.
+4. TOTP voor `t-it`: log in als `t-it` → `/if/user/` → Settings → MFA Devices → Enroll → TOTP. Geen screenshot van de QR-code.
+5. Vanaf nu beheer met `s2-admin` of `s1-admin`, niet met `akadmin`.
+
+### Embedded outpost
+
+Applications → Outposts → *authentik Embedded Outpost* → Edit → Advanced settings:
+
+```yaml
+authentik_host: http://auth.pixelpeak.test/
+authentik_host_browser: http://auth.pixelpeak.test/
+```
+
+### Controles
+
+```bash
+# vanaf edge01
+curl -s -o /dev/null -w "%{http_code}\n" http://10.20.27.152:9000/outpost.goauthentik.io/ping   # 204
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" http://10.20.27.152:9000/setup          # 302 naar /: setup is dicht
+```
+
+- Directory → Groups: kolom *Superuser privileges* alleen `Yes` bij `pp-it-admins` en `authentik Admins`.
+- Events → Logs: `login`, `model_created` en `password_set` voor de acties hierboven; bron-IP `10.20.27.151` (edge01).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
