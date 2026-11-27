@@ -30,7 +30,7 @@ cp -a "$WORLD/." "$SNAP/"
 mkdir -p "$OUT"
 systemd-run --scope -q -p CPUQuota=100% -p MemoryMax=1G \
   "$UM/unmined-cli" web render --world="$SNAP" --output="$OUT" \
-  --zoomin=1 --zoomout=3 --area="$AREA"
+  --zoomin=1 --zoomout=3 --area="$AREA" --imageformat=png --force   # JPEG (standaard) crasht in 0.20.11-dev
 
 # 4. Controle: maximaal 1 GB uitvoer, de renderer is gestopt
 du -sh "$OUT"
