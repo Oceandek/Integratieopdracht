@@ -195,7 +195,7 @@ game01$ sudo docker compose logs minecraft | grep Tactical     (tijden in UTC)
   [08:25:41] [Server thread/INFO]: System chat: TacticalNuke_DJ joined the game
   [08:27:19] [Server thread/INFO]: <TacticalNuke_DJ> hallo
 game01$ tailscale status
-  100.118.113.78  nicolaslaptop  nicolashongerloot@  windows  active; relay "ams"
+  100.118.113.78  nicolaslaptop  <S2_LOGIN>          windows  active; relay "ams"
 ```
 
 Het bron-IP in de serverlog is het Tailscale-adres van `nicolaslaptop`: de join kwam via de tailnet, niet via het lab.
