@@ -37,14 +37,15 @@ systemd-run --scope -q -p CPUQuota=100% -p MemoryMax=1G \
 ## Herkenbaar in de kaart
 
 - Zone: blokken `-256` tot `256` in X en Z, rond spawn (één beperkte zone, p6.10).
-- Markering: het torentje van Ocean bij **X -231, Y 96, Z -220** (gebouwd voor de persistentietest, `MC-01`). Nicolas joinde op 27/11 vlak ernaast (`-225.5, 95, -213.5` in de serverlog).
+- Markering: een **PP** (PixelPeak) in lichtblauwe wol, plat op de grond (de kaart is een bovenaanzicht), linkerbovenhoek bij **X -235, Z -217** (in de game met F3 en op de kaart met de muis op die hoek). Vlak bij het torentje van de persistentietest (`MC-01`) en de plek waar Nicolas op 27/11 joinde (`-225.5, 95, -213.5` in de serverlog).
+- Gebouwd in creative: `FastmOcean` (S1, beheerder) is op via `ops.json` in het volume, want RCON staat uit (change-log, 27/11/2026).
 
 ## Limieten (p6.10)
 
 | Wat | Limiet | Gemeten (27/11/2026) |
 |---|---|---|
-| Renderer | 1 vCPU (`CPUQuota=100%`), 1 GB RAM (`MemoryMax=1G`), draait alleen bij een handmatige render | 4 s voor 422 chunks, daarna gestopt |
-| Uitvoer `/srv/map` | max. 1 GB | 1,5 MB |
+| Renderer | 1 vCPU (`CPUQuota=100%`), 1 GB RAM (`MemoryMax=1G`), draait alleen bij een handmatige render | 2e render (`--zoomin=4`, met de PP): 46 s, 3030 chunks, 0 fouten, daarna gestopt (1e render met `--zoomin=1`: 4 s, 422 chunks) |
+| Uitvoer `/srv/map` | max. 1 GB | 8,8 MB (1e render: 1,5 MB) |
 | Webcontainer `map` | 256 MB RAM, 0,25 vCPU | zie `docker stats` in de testmatrix (`MAP-03`) |
 
 De kaart wordt niet live gerenderd en er draait geen renderer tijdens tests of de verdediging. Een nieuwe render is een bewuste, handmatige stap (en een regel in de change-log).
