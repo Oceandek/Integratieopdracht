@@ -27,8 +27,10 @@ Het script (`render.sh`) doet:
 ```bash
 systemd-run --scope -q -p CPUQuota=100% -p MemoryMax=1G \
   /opt/unmined/unmined-cli web render --world=<kopie> --output=/srv/map \
-  --zoomin=1 --zoomout=3 --area="b((-256,-256),(256,256))" --imageformat=png --force
+  --zoomin=4 --zoomout=3 --area="b((-256,-256),(256,256))" --imageformat=png --force
 ```
+
+`--zoomin=4`: de eerste render met `--zoomin=1` was te klein om een bouwwerk te herkennen; met 4 kan je inzoomen tot losse blokken.
 
 4. Controle: grootte van `/srv/map`, `index.html` bestaat, geen `unmined-cli`-proces meer.
 
