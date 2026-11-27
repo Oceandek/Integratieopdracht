@@ -71,7 +71,60 @@ _In te vullen in stap 26._
 
 ## Padanalyse en zichtbaarheid
 
-_In te vullen in stap 29._
+Gemeten op 27/11/2026 (stap 29) zonder een pad af te dwingen: geen DERP-regio's uitgezet, geen poorten op een router opengezet, geen peer relay ingesteld (p6.4, p14). Publieke IP's staan hier als `x.x.x.x` (p10).
+
+### Metingen
+
+| # | Van → naar | NAT volgens `tailscale netcheck` | Pad volgens `tailscale ping` |
+|---|---|---|---|
+| 1 | laptop S1 (thuis, wifi achter de thuisrouter) → edge01 | laptop: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams` | 6 pings `via DERP(fra)`, geen direct pad |
+| 2 | edge01 (lab, achter de campus-NAT) → laptop S1 | edge01: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams`, home-DERP `fra`, geen peer relay | 4 pings `via DERP(ams)`, daarna `via x.x.x.x:41641` (direct) |
+| 3 | laptop S1 → edge01, meteen na meting 2 | idem 1 | `via x.x.x.x:41641` in 25 ms; `tailscale status`: `active; direct` (via DERP was het 42 ms) |
+
+```text
+laptop> tailscale ping edge01                  (meting 1)
+pong from edge01 (100.126.61.51) via DERP(fra) in 133ms
+pong from edge01 (100.126.61.51) via DERP(fra) in 46ms
+...
+pong from edge01 (100.126.61.51) via DERP(fra) in 42ms
+
+edge01$ tailscale status --json | grep -m2 Relay
+    "Relay": "fra",
+    "PeerRelay": "",
+edge01$ tailscale ping -c 10 ocean               (meting 2)
+pong from ocean (100.120.166.90) via DERP(ams) in 95ms
+pong from ocean (100.120.166.90) via DERP(ams) in 32ms
+pong from ocean (100.120.166.90) via DERP(ams) in 31ms
+pong from ocean (100.120.166.90) via DERP(ams) in 40ms
+pong from ocean (100.120.166.90) via x.x.x.x:41641 in 40ms
+
+laptop> tailscale ping edge01                  (meting 3)
+pong from edge01 (100.126.61.51) via x.x.x.x:41641 in 25ms
+laptop> tailscale status
+100.126.61.51   edge01  tagged-devices  linux    active; direct x.x.x.x:41641
+```
+
+`tailscale ping game01` vanaf de laptop van S1 geeft `no such host`: S1 zit niet in `group:minecraft`, dus game01 staat niet in de netmap van S1. Dat is de policy die werkt (zelfde reden als `VPN-03`), geen fout.
+
+### Verklaring
+
+- **Beide kanten hebben een "makkelijke" NAT.** `MappingVariesByDestIP: false` betekent dat de NAT voor elke bestemming dezelfde externe poort gebruikt. Een direct pad is dan mogelijk.
+- **Waarom eerst DERP:** Tailscale start altijd via DERP en probeert ondertussen een direct pad (hole punching). Een DERP-pakket gaat naar de home-DERP van de **ontvanger**: naar edge01 via `fra`, naar de laptop via `ams`. Daarom zag de laptop `fra`, al ligt `ams` dichter.
+- **Waarom het direct pad pas na meting 2 kwam:** vanaf de laptop alleen lukte het niet. Toen edge01 zelf pingde, lukte het na 4 pings, en daarna bleef het pad ook vanaf de laptop direct. Hypothese: de campusfirewall laat geen ongevraagd inkomend UDP toe, maar wel antwoorden zodra edge01 eerst zelf UDP naar buiten stuurt. De metingen passen daarbij; bewijzen kunnen we het niet, want de campusfirewall is niet van ons (p14).
+- **Poort 41641:** de campus-NAT behoudt de bronpoort 41641 van edge01. Onze nftables-regel `udp dport 41641 accept` op edge01 (stap 18) laat de directe pakketten binnen.
+- **Direct of DERP maakt voor de beveiliging geen verschil:** het verkeer is in beide gevallen end-to-end versleuteld met WireGuard. DERP is alleen trager (hier 42 ms tegen 25 ms).
+
+### Zichtbaarheid
+
+| Waarnemer | Ziet | Ziet niet |
+|---|---|---|
+| lokaal netwerk (thuisrouter, campusnetwerk) | verbindingen naar de Tailscale-coördinatieserver en naar DERP (HTTPS), of UDP naar een peer-endpoint (bij ons poort 41641); de poorten, het tijdstip en de hoeveelheid | de inhoud, met welk tailnetadres of welke dienst we praten, dat het Minecraft is |
+| ISP | de buitenste IP's (thuis-IP, campus-IP of een DERP-server), het tijdstip en de hoeveelheid | de inhoud en de dienst |
+| Tailscale-coördinatie | wie we zijn (GitHub-login), onze devices en hun public keys, de endpoints (publieke IP's en poorten), wie online is, de policy | de inhoud van het verkeer: de private keys blijven op het toestel |
+| DERP-relay (`fra`, `ams`) | welke twee nodes (public keys) verkeer uitwisselen, de versleutelde WireGuard-pakketten, het tijdstip en de hoeveelheid | de inhoud |
+| bestemmingsdienst (game01, Minecraft) | het Tailscale-IP (`100.x`) van de speler, de Minecraft-naam, joins en leaves, wat de speler in het spel doet | het lokale IP, het publieke IP en de ISP van de speler |
+
+Gevolg voor het ontwerp: omdat de coördinatieserver de identiteit ziet, werkt elk lid met een eigen GitHub-account en niet met een gedeelde login (p6.4).
 
 ## Offboarding en opkuis na de opdracht
 
