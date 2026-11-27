@@ -36,6 +36,7 @@ Alleen namen en groepen; de wachtwoorden staan niet in Git.
 - `t-pending` wordt niet handmatig aangemaakt: die ontstaat in stap 36 via de enrollmentflow met een uitnodiging (`IAM-03`).
 - Authentik 2026.8.5 vraagt bij het aanmaken een *user type*; alle users zijn `Internal`, omdat ze de user-interface (`/if/user/`) nodig hebben en IT ook de admin-interface.
 - Elke beheerder werkt met een eigen account, zodat de Events tonen wie wat deed. `s1-admin` kreeg een tijdelijk wachtwoord, persoonlijk doorgegeven; S1 heeft het zelf gewijzigd.
+- Sinds 27/11/2026 hebben alle accounts hierboven en `akadmin` het labowachtwoord dat de docent opgaf, op vraag van de docent (zie change-log). Dat wachtwoord staat nooit in Git, een notitie of een screenshot (p10).
 
 ## TOTP
 
@@ -55,7 +56,7 @@ Zonder deze instelling neemt de outpost de eerste URL waarmee iemand Authentik o
 ## `akadmin` (break-glass)
 
 - `akadmin` is het eerste account uit de initial setup (groep `authentik Admins`). We gebruiken het **niet** voor gewoon beheer, alleen als noodtoegang: als geen enkel persoonlijk IT-account meer kan inloggen (bijvoorbeeld TOTP kwijt of een fout in een flow).
-- Het wachtwoord staat in de wachtwoordmanager van S2, nergens in Git, Discord of een notitie.
+- Sinds 27/11/2026 is het wachtwoord het labowachtwoord dat de docent opgaf (op vraag van de docent); het team en de docent kennen het. Nooit in Git, een notitie of een screenshot (p10).
 - Na gebruik: reden in de change-log, Events nakijken, wachtwoord vervangen.
 - Risico: zie R11 in `docs/testing/risk-register.md`.
 
