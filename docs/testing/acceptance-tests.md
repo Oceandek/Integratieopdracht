@@ -48,7 +48,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `VPN-03` | negatief | S1 | | | | | | | | | | |
 | `VPN-04` | gelaagd | S2 | | | | | | | | | | |
 | `DNS-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan (`<S1_LOGIN>`, niet in `group:minecraft`); `ocean` op edge01 voor `dig` | CoreDNS draait op edge01 (stap 25); Split DNS `pixelpeak.test` naar `100.126.61.51` in de console (stap 26) | op `T-IT1`: `Resolve-DnsName <naam>.pixelpeak.test -Type A` voor jellyfin, map, minecraft, bestaatniet en `nslookup jellyfin.pixelpeak.test 10.20.27.151`; op edge01: `dig @10.20.27.151` en `dig @100.126.61.51` | via Tailscale: jellyfin en map `100.126.61.51`, minecraft `100.102.206.95`; via het lab: jellyfin `10.20.27.151`, minecraft `10.20.27.153`; onbekende naam `NXDOMAIN` | alles zoals verwacht. Eerst gaf een onbekende naam `SERVFAIL` (hosts-plugin), opgelost met zonebestanden (ADR 0005) | PASS | uitvoer hieronder (DNS-01, 24/11); screenshots buiten de repo | #49, #50 |
-| `PRX-01` | positief | S2 | | | | | | | | | | |
+| `PRX-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT`: labzijde via NetBird (bron `10.21.2.100`) en tailnet via Tailscale (`100.118.113.78`); `nicolas` op edge01 voor de log | Traefik v3.7.19 draait op edge01 (stap 32), media01-stack draait (stap 31); **deel 1**: join, auth, jellyfin (admin en map volgen in stap 41) | `curl.exe -sI --resolve <host>:80:<edge-IP>` voor join, auth, jellyfin en een onbekende host, op `10.20.27.151` en `100.126.61.51`; `Test-NetConnection 10.20.27.151` op 8080 en 8082; accesslog met `jq` | join `200`, auth `302` naar de login, jellyfin `302`, onbekend `404`, security headers op elke route; dashboard en ping niet bereikbaar; log met bron, host, router en entrypoint, zonder pad | lab en tailnet: join `200`, jellyfin `302` (`web/`); auth `302` naar `/flows/-/default/authentication/`; onbekend `404`; `nosniff` op elke route; 8080 en 8082 `False`; log: `lab` voor `10.21.2.100`, `tailnet` voor `100.118.113.78`; nep-token en nep-cookie 0 keer in de log (ADR 0006) | PASS (deel 1) | uitvoer hieronder (PRX-01, 27/11) | #71 |
 | `PRX-02` | negatief | S1 | | | | | | | | | | |
 | `PRX-03` | negatief | S1 | | | | | | | | | | |
 | `WEB-01` | positief | S2 | | | | | | | | | | |
@@ -164,4 +164,38 @@ edge01$ nc -zv -w3 <ip> <poort>
 
 media01$ sudo nft list table inet hostfw | grep F04   ->  counter packets 11 bytes 620 drop
 game01$  sudo nft list table inet hostfw | grep F06   ->  counter packets 5 bytes 284 drop
+```
+
+### PRX-01 deel 1 (27/11/2026, Nicolas, `T-PT` en edge01)
+
+```text
+edge01$ sudo docker compose ps traefik
+pixelpeak-edge-traefik-1  traefik:v3.7.19  Up (healthy)  10.20.27.151:80->80/tcp, 100.126.61.51:80->8081/tcp
+edge01$ sudo ss -tlnp | grep ':80 '
+LISTEN  10.20.27.151:80   docker-proxy
+LISTEN  100.126.61.51:80  docker-proxy
+edge01$ dig @10.20.27.151 jellyfin.pixelpeak.test +short    -> 10.20.27.151     (CoreDNS werkt nog)
+edge01$ dig @100.126.61.51 jellyfin.pixelpeak.test +short   -> 100.126.61.51
+
+T-PT> curl.exe -sI --resolve <host>:80:<IP> http://<host>/          (09:56)
+join      lab      HTTP/1.1 200 OK     X-Content-Type-Options: nosniff
+join      tailnet  HTTP/1.1 200 OK     X-Content-Type-Options: nosniff
+auth      lab      HTTP/1.1 302 Found  Location: /flows/-/default/authentication/?next=/
+jellyfin  lab      HTTP/1.1 302 Found  Location: web/
+jellyfin  tailnet  HTTP/1.1 302 Found  Location: web/
+x         lab      HTTP/1.1 404 Not Found
+T-PT> Test-NetConnection 10.20.27.151 -Port 8080 / 8082             False / False
+T-PT> curl.exe http://join.pixelpeak.test/   (Split DNS)            200 via 100.126.61.51
+
+edge01$ ... logs traefik | grep RouterName | jq -r '[.ClientHost,.RequestHost,.RouterName,.entryPointName,.DownstreamStatus]|@tsv'
+10.21.2.100     join.pixelpeak.test      join@file       lab      200
+100.118.113.78  join.pixelpeak.test      join@file       tailnet  200
+10.21.2.100     auth.pixelpeak.test      authentik@file  lab      302
+10.21.2.100     jellyfin.pixelpeak.test  jellyfin@file   lab      302
+100.118.113.78  jellyfin.pixelpeak.test  jellyfin@file   tailnet  302
+
+ADR 0006 (10:50): join/?api_key=NEPTOKEN-... (200) en jellyfin/Items?api_key=NEPTOKEN-... met Cookie NEPCOOKIE-... (401)
+edge01$ ... logs traefik --since 60m: RouterName-regels 13, regels met NEP 0
+["join.pixelpeak.test",200,[]]          <- geen veld met Path of request_
+["jellyfin.pixelpeak.test",401,[]]
 ```
