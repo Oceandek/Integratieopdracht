@@ -17,7 +17,7 @@ if [ ! -x "$UM/unmined-cli" ]; then
   tar -xzf "$TAR" -C "$UM" --strip-components=1
 fi
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1   # zonder deze vlag vraagt uNmINeD het pakket libicu
-"$UM/unmined-cli" --version 2>&1 | head -1
+"$UM/unmined-cli" --version 2>&1 | head -1 || true   # --version geeft exitcode 255, dat is hier geen fout
 
 # 2. Consistente kopie van de wereld; Minecraft start altijd opnieuw, ook bij een fout
 WORLD="$(docker volume inspect pixelpeak-game_mc-data -f '{{.Mountpoint}}')/world"
