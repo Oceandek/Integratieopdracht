@@ -63,7 +63,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `IAM-06` | lifecycle | S2 | | | | | | | | | | |
 | `MAP-01` | positief | S2 | | | | | | | | | | |
 | `MAP-02` | negatief | S2 | | | | | | | | | | |
-| `MAP-03` | segmentatie | S1 | | | | | | | | | | |
+| `MAP-03` | segmentatie | S1 | 27/11/2026 | Ocean | `ocean` op edge01; `T-LAB` (Proxmox-shell); `T-IT1` met Tailscale en NetBird | kaartcontainer `map` draait op game01 (stap 34), firewall van stap 18 (F05, F06); deel backend, het deel via Traefik volgt in stap 42 | vanaf edge01 `curl -sI http://10.20.27.153:8082/`, ook met een vervalste `X-Authentik-Username`; vanaf T-LAB `curl -m5 -sI http://10.20.27.153:8082/`; vanaf T-IT1 `Test-NetConnection` naar `100.102.206.95:8082` en `10.20.27.153:8082`; op game01 `ss -tln` en `docker stats` | alleen edge01 bereikt de backend; niet via de tailnet; de backend geeft met een vervalste header niets extra (statische kaart, geen eigen login); container onder 256 MiB | edge01: `200 OK` (`<title>uNmINeD`), met nep-header ook gewoon `200 OK`; T-LAB: `timeout (exit 28)`; T-IT1: 2 keer `False`; game01 luistert alleen op `10.20.27.153:8082`; `map` 3,4 MiB / 256 MiB | PASS (deel backend) | uitvoer hieronder (MAP-03, 27/11); screenshots buiten de repo | #76 |
 | `FAIL-01` | uitval | S2 | | | | | | | | | | |
 | `MC-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` via NetBird (labpad), Minecraft Java 26.3, `FastmOcean` op de whitelist | Minecraft 26.3 draait op game01 (stap 27), whitelist uit `MC_WHITELIST` | joinen op `10.20.27.153`; een torentje bouwen; persistentie: `sudo docker compose down && sudo docker compose up -d` (zonder `-v`) en opnieuw joinen | join lukt; het bouwwerk staat er na een nieuwe container nog (volume `mc-data`) | join lukt (`FastmOcean joined the game`); torentje bij `-231 96 -220` staat er na `down`/`up -d` nog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
 | `MC-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT` via Tailscale (zie `VPN-02`), `TacticalNuke_DJ` op de whitelist | idem; NetBird uit | joinen op `minecraft.pixelpeak.test` | join lukt via Tailscale | eerst geweigerd op versie (launcher niet op 26.3); met een installatie op exact 26.3: join lukt, chatbericht `<TacticalNuke_DJ> hallo` in de serverlog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
@@ -250,4 +250,17 @@ T-PT (Tailscale, 09:56)> curl.exe -sI --resolve join.pixelpeak.test:80:100.126.6
 HTTP/1.1 200 OK     X-Content-Type-Options: nosniff
 T-PT> curl.exe http://join.pixelpeak.test/          (Split DNS)   -> 200 via 100.126.61.51
 edge01 accesslog: 100.118.113.78  join.pixelpeak.test  join@file  tailnet  200
+```
+
+### MAP-03 deel backend (27/11/2026, Ocean, edge01, `T-LAB`, `T-IT1`)
+
+```text
+edge01$ curl -sI http://10.20.27.153:8082/ | head -1                                   HTTP/1.1 200 OK
+edge01$ curl -s http://10.20.27.153:8082/ | grep -io '<title>[^<]*'                    <title>uNmINeD
+edge01$ curl -sI -H 'X-Authentik-Username: nep-admin' http://10.20.27.153:8082/      HTTP/1.1 200 OK (zelfde statische kaart)
+T-LAB$  curl -m5 -sI http://10.20.27.153:8082/ || echo "timeout (exit $?)"           timeout (exit 28)
+T-IT1>  Test-NetConnection 100.102.206.95 -Port 8082 -InformationLevel Quiet          False
+T-IT1>  Test-NetConnection 10.20.27.153 -Port 8082 -InformationLevel Quiet            False
+game01$ ss -tln | grep 8082                     LISTEN 10.20.27.153:8082
+game01$ sudo docker stats --no-stream           pixelpeak-game-map-1   3.367MiB / 256MiB
 ```

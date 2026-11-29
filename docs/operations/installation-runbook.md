@@ -354,6 +354,39 @@ Vanaf een laptop: `curl.exe -sI --resolve join.pixelpeak.test:80:10.20.27.151 ht
 
 Let op: `docker compose` werkt alleen in `/opt/pixelpeak/edge01`; elders geeft het "no configuration file provided". In de accesslog heet het veld `entryPointName`, met een kleine e.
 
+## 10. Wereldkaart (stap 34)
+
+Statische kaart van de labowereld op game01 (p6.10). Uitleg, versie, licentie en limieten: `game01/world-map/README.md`.
+
+### Renderen (eenmalig, handmatig)
+
+```bash
+# op game01; het archief van uNmINeD staat in de home van ocean (niet in Git, licentie)
+sudo bash /opt/pixelpeak/game01/world-map/render.sh
+```
+
+Minecraft staat tijdens het kopiëren en renderen stil (tot ongeveer een minuut, de wereld wordt eerst opgeslagen) en start daarna vanzelf. Een nieuwe render is een wijziging: regel in de change-log.
+
+### Kaartcontainer starten
+
+```bash
+cd /opt/pixelpeak/game01
+sudo docker compose up -d map
+```
+
+### Controles
+
+```bash
+# vanaf edge01: 200 OK
+curl -sI http://10.20.27.153:8082/ | head -1
+# vanaf een ander labtoestel of de laptop: timeout (nftables F06)
+curl -m5 -sI http://10.20.27.153:8082/
+# op game01
+sudo ss -tlnp | grep 8082                 # alleen 10.20.27.153
+sudo docker stats --no-stream             # map onder 256 MiB
+du -sh /srv/map && pgrep -f unmined-cli   # max. 1 GB, geen renderer actief
+```
+
 ## 11. Authentik (stap 35)
 
 Voorwaarden: de media01-stack draait en Authentik staat op `/setup` (sectie 8). Traefik op edge01 heeft de route `auth.pixelpeak.test` nog **niet** open: zo kan niemand anders in het lab of op de tailnet de setup als eerste doen. De configuratie staat in de database van Authentik (niet in Git); de uitleg per groep en user staat in `media01/authentik/README.md`.
@@ -415,6 +448,8 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 |---|---|---|---|
 | `docker.io/itzg/minecraft-server` | `2026.11.0` | vaste release van 09/11/2026; `2026.11.1` was pas een dag oud. Tag via `MC_IMAGE_TAG` in `.env`. | 24/11/2026 |
 | Minecraft Java (server) | `26.3` | laatste Java-release (15/09/2026), dezelfde versie als onze clients. Via `MC_VERSION` in `.env`. | 24/11/2026 |
+| `docker.io/library/nginx` (kaart) | `1.30.6-alpine` | dezelfde stabiele versie als de join-pagina op media01: één nginx-versie om bij te houden. | 27/11/2026 |
+| uNmINeD CLI (renderer, geen container) | `0.20.11-dev` | nieuwste build, ondersteunt Minecraft Java tot 26.3. Niet in Git (licentie); SHA-256 in `game01/world-map/README.md`. | 27/11/2026 |
 
 ### media01
 
@@ -436,5 +471,6 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Jellyfin | `curl` naar `/health` | in `compose.yml` (de image bevat zelf ook een healthcheck en `curl`) |
 | adminapp | Python `urllib` naar `/healthz` | in `compose.yml` (de Python-image heeft geen healthcheck) |
 | join-pagina | `wget --spider` naar `/` | in `compose.yml` (de nginx-image heeft geen healthcheck) |
+| kaart (`game01`) | `wget --spider` naar `/` | in `compose.yml`, zelfde reden |
 | Traefik (`edge01`) | `traefik healthcheck --ping` | in `compose.yml`; gebruikt het entrypoint `ping` op `127.0.0.1:8082` in de container, dat niet gepubliceerd is |
 | CoreDNS (`edge01`) | geen | de image heeft geen shell en geen `curl`, dus een `healthcheck` in compose kan niets uitvoeren. We controleren met `dig` (zie sectie 6); `restart: unless-stopped` start hem opnieuw als het proces stopt. |
