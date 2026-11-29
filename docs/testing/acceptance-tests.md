@@ -49,6 +49,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `VPN-04` | gelaagd | S2 | | | | | | | | | | |
 | `DNS-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan (`<S1_LOGIN>`, niet in `group:minecraft`); `ocean` op edge01 voor `dig` | CoreDNS draait op edge01 (stap 25); Split DNS `pixelpeak.test` naar `100.126.61.51` in de console (stap 26) | op `T-IT1`: `Resolve-DnsName <naam>.pixelpeak.test -Type A` voor jellyfin, map, minecraft, bestaatniet en `nslookup jellyfin.pixelpeak.test 10.20.27.151`; op edge01: `dig @10.20.27.151` en `dig @100.126.61.51` | via Tailscale: jellyfin en map `100.126.61.51`, minecraft `100.102.206.95`; via het lab: jellyfin `10.20.27.151`, minecraft `10.20.27.153`; onbekende naam `NXDOMAIN` | alles zoals verwacht. Eerst gaf een onbekende naam `SERVFAIL` (hosts-plugin), opgelost met zonebestanden (ADR 0005) | PASS | uitvoer hieronder (DNS-01, 24/11); screenshots buiten de repo | #49, #50 |
 | `PRX-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT`: labzijde via NetBird (bron `10.21.2.100`) en tailnet via Tailscale (`100.118.113.78`); `nicolas` op edge01 voor de log | Traefik v3.7.19 draait op edge01 (stap 32), media01-stack draait (stap 31); **deel 1**: join, auth, jellyfin (admin en map volgen in stap 41) | `curl.exe -sI --resolve <host>:80:<edge-IP>` voor join, auth, jellyfin en een onbekende host, op `10.20.27.151` en `100.126.61.51`; `Test-NetConnection 10.20.27.151` op 8080 en 8082; accesslog met `jq` | join `200`, auth `302` naar de login, jellyfin `302`, onbekend `404`, security headers op elke route; dashboard en ping niet bereikbaar; log met bron, host, router en entrypoint, zonder pad | lab en tailnet: join `200`, jellyfin `302` (`web/`); auth `302` naar `/flows/-/default/authentication/`; onbekend `404`; `nosniff` op elke route; 8080 en 8082 `False`; log: `lab` voor `10.21.2.100`, `tailnet` voor `100.118.113.78`; nep-token en nep-cookie 0 keer in de log (ADR 0006) | PASS (deel 1) | uitvoer hieronder (PRX-01, 27/11) | #71 |
+| `PRX-01` | positief | S2 | 29/11/2026 | Nicolas | `T-PT` met Tailscale aan (`100.118.113.78`), Chrome; Jellyfin-account `pp-breakglass` (lokaal); `nicolas` op media01 | Traefik draait (stap 32); Jellyfin 10.11.11 op media01, setup-wizard gedaan (stap 33); **deel 2**: Jellyfin-route met forwarded headers, websocket en direct play | Dashboard → Activiteit voor en na *Bekende proxy's* = `10.20.27.151` (+ `docker compose restart jellyfin`); testfilm afspelen via `http://jellyfin.pixelpeak.test` met ⚙ → Afspeelinfo en F12 → Network → filter *Socket*; `sudo docker stats --no-stream pixelpeak-media-jellyfin-1` | na de known proxy toont Jellyfin het IP van de laptop, niet `10.20.27.151`; *Direct afspelen*; `socket`-request `101`; Jellyfin onder 2 GiB | voor (16:30): `10.20.27.151`; na (16:51): `100.118.113.78`; Afspeelmethode *Direct afspelen* (mp4, H264, AAC); `socket` `101` websocket; 321 MiB / 2 GiB. Chrome noemt de filter *Socket*, niet *WS* | PASS (deel 2) | [evidence/PRX-01-jellyfin-known-proxy.png](evidence/PRX-01-jellyfin-known-proxy.png), [evidence/PRX-01-jellyfin-directplay-ws.png](evidence/PRX-01-jellyfin-directplay-ws.png), uitvoer hieronder (PRX-01 deel 2) | #84 |
 | `PRX-02` | negatief | S1 | | | | | | | | | | |
 | `PRX-03` | negatief | S1 | | | | | | | | | | |
 | `WEB-01` | positief | S2 | 27/11/2026 | Ocean (labzijde), Nicolas (Tailscale) | `T-LAB` (Proxmox-shell, labnet zonder Tailscale, geen login); `T-PT` via Tailscale (`100.118.113.78`) | Traefik draait op edge01 (stap 32), join-pagina op media01 (stap 31); publieke buitenzijde = labnet `10.20.0.0/16` (charter, beslissing 7) | `T-LAB`: `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.151/`; `T-PT`: `curl.exe -sI` naar `join.pixelpeak.test` via Split DNS en via `--resolve` op `100.126.61.51` | join-pagina zonder login, `200`, vanaf de labzijde en via Tailscale | `T-LAB` (10:06:57): `200 OK`, `text/html`, `nosniff`, `X-Frame-Options: DENY`; `T-PT` (09:56): `200` via `100.126.61.51`, ook via Split DNS; in de accesslog entrypoint `tailnet`. Observatie: header `Server: nginx/1.30.6` toont de versie | PASS | uitvoer hieronder (WEB-01, 27/11); screenshot `T-LAB`: [evidence/WEB-01-tlab.png](evidence/WEB-01-tlab.png) | #71 |
@@ -231,6 +232,23 @@ ADR 0006 (10:50): join/?api_key=NEPTOKEN-... (200) en jellyfin/Items?api_key=NEP
 edge01$ ... logs traefik --since 60m: RouterName-regels 13, regels met NEP 0
 ["join.pixelpeak.test",200,[]]          <- geen veld met Path of request_
 ["jellyfin.pixelpeak.test",401,[]]
+```
+
+### PRX-01 deel 2 (29/11/2026, Nicolas, `T-PT` en media01)
+
+```text
+Jellyfin Dashboard -> Activiteit (pp-breakglass)
+16:30  AuthenticationSucceeded / SessionStarted   IP address: 10.20.27.151     <- voor de known proxy (edge01)
+<16:49 Bekende proxy's = 10.20.27.151, Opslaan; media01$ sudo docker compose restart jellyfin
+16:49  T-PT> curl http://jellyfin.pixelpeak.test/health  -> Healthy
+16:51  SessionStarted                             IP address: 100.118.113.78   <- na de known proxy (laptop via tailnet)
+
+Afspeelinfo (Chrome, via Traefik): Afspeelmethode Direct afspelen, protocol http, mp4, H264 Main 628x480, AAC LC
+F12 -> Network -> Socket: socket?api_k...   101   websocket     (api_key niet in beeld)
+
+media01$ sudo docker stats --no-stream pixelpeak-media-jellyfin-1     (tijdens het afspelen)
+NAME                         CPU %   MEM USAGE / LIMIT   MEM %
+pixelpeak-media-jellyfin-1   2.01%   321.3MiB / 2GiB     15.69%
 ```
 
 ### WEB-01 (27/11/2026, Ocean `T-LAB`, Nicolas `T-PT`)
