@@ -28,7 +28,7 @@ Elke router luistert op `lab` en `tailnet`: lokaal en via Tailscale zijn de webr
 |---|---|---|---|---|
 | `join.pixelpeak.test` | `join` | `http://10.20.27.152:8081` (nginx, media01) | `security-headers` | geen, bewust publiek (p6.7) |
 | `auth.pixelpeak.test` | `authentik` | `http://10.20.27.152:9000` (Authentik, media01) | `security-headers` | flows van Authentik zelf |
-| `jellyfin.pixelpeak.test` | `jellyfin` | `http://10.20.27.152:8096` (Jellyfin, media01) | `security-headers` | OIDC via Authentik (stap 37) |
+| `jellyfin.pixelpeak.test` | `jellyfin` | `http://10.20.27.152:8096` (Jellyfin, media01) | `security-headers-jellyfin` | OIDC via Authentik (stap 37) |
 | `admin.pixelpeak.test` | - | adminapp op media01 | forward auth | **volgt in stap 41** |
 | `map.pixelpeak.test` | - | kaart op game01 | forward auth | **volgt in stap 41** |
 
@@ -38,7 +38,8 @@ Een onbekende host krijgt een `404` van Traefik zelf. De backendpoorten op media
 
 | Middleware | Wat | Waar |
 |---|---|---|
-| `security-headers` | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-XSS-Protection` | op alle routes (p6.5) |
+| `security-headers` | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-XSS-Protection` | op alle routes behalve Jellyfin (p6.5) |
+| `security-headers-jellyfin` | dezelfde headers, maar `X-Frame-Options: SAMEORIGIN` | alleen Jellyfin (stap 37): de SSO-plugin laadt Jellyfin in een iframe van dezelfde site om de login te bewaren; met `DENY` bleef de login hangen op *Logging in...*. Andere sites mogen Jellyfin nog altijd niet inbedden (clickjacking) |
 | `strip-identity-headers` | verwijdert `X-Authentik-*`-headers die een client zelf meestuurt | komt op admin en map (stap 41) |
 | `authentik-forward` | forward auth naar de embedded outpost (`10.20.27.152:9000`); geeft alleen username, groups, name, meta-app en meta-provider door, niet email en uid (p6.9) | komt op admin en map (stap 41) |
 
