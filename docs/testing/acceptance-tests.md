@@ -50,10 +50,10 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `DNS-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` met Tailscale aan (`<S1_LOGIN>`, niet in `group:minecraft`); `ocean` op edge01 voor `dig` | CoreDNS draait op edge01 (stap 25); Split DNS `pixelpeak.test` naar `100.126.61.51` in de console (stap 26) | op `T-IT1`: `Resolve-DnsName <naam>.pixelpeak.test -Type A` voor jellyfin, map, minecraft, bestaatniet en `nslookup jellyfin.pixelpeak.test 10.20.27.151`; op edge01: `dig @10.20.27.151` en `dig @100.126.61.51` | via Tailscale: jellyfin en map `100.126.61.51`, minecraft `100.102.206.95`; via het lab: jellyfin `10.20.27.151`, minecraft `10.20.27.153`; onbekende naam `NXDOMAIN` | alles zoals verwacht. Eerst gaf een onbekende naam `SERVFAIL` (hosts-plugin), opgelost met zonebestanden (ADR 0005) | PASS | uitvoer hieronder (DNS-01, 24/11); screenshots buiten de repo | #49, #50 |
 | `PRX-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT`: labzijde via NetBird (bron `10.21.2.100`) en tailnet via Tailscale (`100.118.113.78`); `nicolas` op edge01 voor de log | Traefik v3.7.19 draait op edge01 (stap 32), media01-stack draait (stap 31); **deel 1**: join, auth, jellyfin (admin en map volgen in stap 41) | `curl.exe -sI --resolve <host>:80:<edge-IP>` voor join, auth, jellyfin en een onbekende host, op `10.20.27.151` en `100.126.61.51`; `Test-NetConnection 10.20.27.151` op 8080 en 8082; accesslog met `jq` | join `200`, auth `302` naar de login, jellyfin `302`, onbekend `404`, security headers op elke route; dashboard en ping niet bereikbaar; log met bron, host, router en entrypoint, zonder pad | lab en tailnet: join `200`, jellyfin `302` (`web/`); auth `302` naar `/flows/-/default/authentication/`; onbekend `404`; `nosniff` op elke route; 8080 en 8082 `False`; log: `lab` voor `10.21.2.100`, `tailnet` voor `100.118.113.78`; nep-token en nep-cookie 0 keer in de log (ADR 0006) | PASS (deel 1) | uitvoer hieronder (PRX-01, 27/11) | #71 |
 | `PRX-01` | positief | S2 | 29/11/2026 | Nicolas | `T-PT` met Tailscale aan (`100.118.113.78`), Chrome; Jellyfin-account `pp-breakglass` (lokaal); `nicolas` op media01 | Traefik draait (stap 32); Jellyfin 10.11.11 op media01, setup-wizard gedaan (stap 33); **deel 2**: Jellyfin-route met forwarded headers, websocket en direct play | Dashboard → Activiteit voor en na *Bekende proxy's* = `10.20.27.151` (+ `docker compose restart jellyfin`); testfilm afspelen via `http://jellyfin.pixelpeak.test` met ⚙ → Afspeelinfo en F12 → Network → filter *Socket*; `sudo docker stats --no-stream pixelpeak-media-jellyfin-1` | na de known proxy toont Jellyfin het IP van de laptop, niet `10.20.27.151`; *Direct afspelen*; `socket`-request `101`; Jellyfin onder 2 GiB | voor (16:30): `10.20.27.151`; na (16:51): `100.118.113.78`; Afspeelmethode *Direct afspelen* (mp4, H264, AAC); `socket` `101` websocket; 321 MiB / 2 GiB. Chrome noemt de filter *Socket*, niet *WS* | PASS (deel 2) | [evidence/PRX-01-jellyfin-known-proxy.png](evidence/PRX-01-jellyfin-known-proxy.png), [evidence/PRX-01-jellyfin-directplay-ws.png](evidence/PRX-01-jellyfin-directplay-ws.png), uitvoer hieronder (PRX-01 deel 2) | #84 |
-| `PRX-02` | negatief | S1 | | | | | | | | | | |
-| `PRX-03` | negatief | S1 | | | | | | | | | | |
+| `PRX-02` | negatief | S1 | 27/11 en 29/11/2026 | Ocean | `T-IT1` via NetBird (labpad, 27/11) en via Tailscale (`<S1_LOGIN>`, 29/11); `T-LAB` (Proxmox-shell); `ocean` op edge01 en media01 | Jellyfin draait op media01 (stap 31), Traefik op edge01 (stap 32), nftables F03/F04 (stap 18) | `Test-NetConnection` naar `10.20.27.152:8096` en naar het Tailscale-adres van media01 `100.99.233.108:8096`; T-LAB `timeout 3 bash -c "</dev/tcp/10.20.27.152/8096"`; controle vanaf edge01 `curl -sI http://10.20.27.152:8096/health` | 8096 dicht voor eindgebruikers (lab, laptop, tailnet); edge01 bereikt Jellyfin wel | laptop lab `False`, laptop Tailscale `False`, T-LAB `timeout`; edge01 `HTTP/1.1 200 OK`; op media01 luistert 8096 alleen op `10.20.27.152` | PASS | uitvoer hieronder (PRX-02, PRX-03, WEB-02, 27/11 en 29/11); screenshots buiten de repo | #79 |
+| `PRX-03` | negatief | S1 | 27/11 en 29/11/2026 | Ocean | `T-IT1` via NetBird (labpad, 27/11) en via Tailscale (`<S1_LOGIN>`, 29/11); `T-LAB` (Proxmox-shell); `ocean` op edge01 en media01 | media01-stack (stap 31), kaart op game01 (stap 34), Traefik zonder dashboard (stap 32); nftables F04/F06 | vanaf laptop en T-LAB: `.152` op 5432, 8081, 9000 (en 8080), `.153:8082`, `.151:8080` en `:8082`, edge01 via Tailscale op 8080 en 8082, media01 via Tailscale op 8081, 9000, 8080, game01 via Tailscale op 8082; controle Traefik op `.151:80` en `100.126.61.51:80`; op media01 `ss -tlnp` en `docker ps` | database, join-backend, Authentik-backend, kaartbackend, dashboard en ping niet bereikbaar; alleen Traefik op 80 | laptop via lab en via Tailscale: alles `False`, behalve Traefik op `10.20.27.151:80` en `100.126.61.51:80` (`True`, controle); T-LAB: alles `timeout`, behalve `151:80 open`; edge01 naar `.152:5432`: dicht. Op media01 luistert 5432 nergens (postgresql: `5432/tcp`, niet gepubliceerd); 8080, 8081, 8096 en 9000 alleen op `10.20.27.152` | PASS | uitvoer hieronder (PRX-02, PRX-03, WEB-02, 27/11 en 29/11); screenshots buiten de repo | #79 |
 | `WEB-01` | positief | S2 | 27/11/2026 | Ocean (labzijde), Nicolas (Tailscale) | `T-LAB` (Proxmox-shell, labnet zonder Tailscale, geen login); `T-PT` via Tailscale (`100.118.113.78`) | Traefik draait op edge01 (stap 32), join-pagina op media01 (stap 31); publieke buitenzijde = labnet `10.20.0.0/16` (charter, beslissing 7) | `T-LAB`: `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.151/`; `T-PT`: `curl.exe -sI` naar `join.pixelpeak.test` via Split DNS en via `--resolve` op `100.126.61.51` | join-pagina zonder login, `200`, vanaf de labzijde en via Tailscale | `T-LAB` (10:06:57): `200 OK`, `text/html`, `nosniff`, `X-Frame-Options: DENY`; `T-PT` (09:56): `200` via `100.126.61.51`, ook via Split DNS; in de accesslog entrypoint `tailnet`. Observatie: header `Server: nginx/1.30.6` toont de versie | PASS | uitvoer hieronder (WEB-01, 27/11); screenshot `T-LAB`: [evidence/WEB-01-tlab.png](evidence/WEB-01-tlab.png) | #71 |
-| `WEB-02` | segmentatie | S1 | | | | | | | | | | |
+| `WEB-02` | segmentatie | S1 | 27/11 en 29/11/2026 | Ocean | `T-IT1` via NetBird (labpad, 27/11) en via Tailscale (`<S1_LOGIN>`, 29/11); `T-LAB` (Proxmox-shell); `ocean` op edge01 en media01 | join-pagina (nginx) draait op media01 (stap 31); F03/F04 | `docker ps` op media01; vanaf edge01 `curl` naar `10.20.27.152:8081`; vanaf laptop en T-LAB naar `10.20.27.152:8081`, laptop ook naar `100.99.233.108:8081` | de join-pagina draait op media01; alleen edge01 bereikt poort 8081 | `pixelpeak-media-join-1 10.20.27.152:8081->80/tcp`; edge01 `200`; laptop lab en Tailscale `False`, T-LAB `timeout`. Via Traefik wel bereikbaar zonder login (`WEB-01`) | PASS | uitvoer hieronder (PRX-02, PRX-03, WEB-02, 27/11 en 29/11); screenshots buiten de repo | #79 |
 | `JEL-01` | positief | S2 | | | | | | | | | | |
 | `JEL-02` | negatief | S2 | | | | | | | | | | |
 | `IAM-01` | MFA | S2 | | | | | | | | | | |
@@ -281,4 +281,38 @@ T-IT1>  Test-NetConnection 100.102.206.95 -Port 8082 -InformationLevel Quiet    
 T-IT1>  Test-NetConnection 10.20.27.153 -Port 8082 -InformationLevel Quiet            False
 game01$ ss -tln | grep 8082                     LISTEN 10.20.27.153:8082
 game01$ sudo docker stats --no-stream           pixelpeak-game-map-1   3.367MiB / 256MiB
+```
+
+### PRX-02, PRX-03, WEB-02 (27/11 en 29/11/2026, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
+
+Voortest van stap 45; tijden in CET (laptop en T-LAB) en UTC (VM's). Het Tailscale-deel op 29/11, met Traefik via Tailscale als positieve controle: op 27/11 stond Tailscale nog niet op de nieuwe laptop, dus die `False`-regels bewezen niets en tellen niet mee.
+
+```text
+T-IT1> Test-NetConnection <ip> -Port <poort> -InformationLevel Quiet   (27/11, via NetBird)
+10.20.27.152:8096 False   10.20.27.152:5432 False   10.20.27.152:8081 False   10.20.27.152:9000 False
+10.20.27.153:8082 False   10.20.27.151:8080 False   10.20.27.151:8082 False
+10.20.27.151:80 True                                                    (controle: Traefik)
+
+T-IT1> idem, 29/11, via Tailscale
+100.126.61.51:80 True                                                  (controle: Traefik via Tailscale)
+100.126.61.51:8080 False  100.126.61.51:8082 False
+100.99.233.108:8096 False  100.99.233.108:8081 False  100.99.233.108:9000 False  100.99.233.108:8080 False
+100.102.206.95:8082 False
+
+T-LAB$ (14:19 CET) timeout 3 bash -c "</dev/tcp/10.20.27.<x>/<poort>"
+152:8096 timeout  152:5432 timeout  152:8081 timeout  152:9000 timeout
+153:8082 timeout  151:8080 timeout  151:8082 timeout  151:80 open
+
+edge01$ (13:20 UTC) curl -s -o /dev/null -m3 -w '%{http_code}' http://10.20.27.152:<poort>/
+152:8096 302   152:8081 200   152:9000 302   5432: dicht
+edge01$ curl -sI http://10.20.27.152:8096/health | head -1            HTTP/1.1 200 OK
+
+media01$ (13:25 UTC) sudo ss -tlnp | grep -E ':(5432|8081|8096|9000) '
+LISTEN 10.20.27.152:8081   LISTEN 10.20.27.152:8096   LISTEN 10.20.27.152:9000      (geen 5432)
+media01$ sudo docker ps --format '{{.Names}} {{.Ports}}'
+pixelpeak-media-server-1     10.20.27.152:9000->9000/tcp
+pixelpeak-media-join-1       10.20.27.152:8081->80/tcp
+pixelpeak-media-adminapp-1   10.20.27.152:8080->8080/tcp
+pixelpeak-media-jellyfin-1   10.20.27.152:8096->8096/tcp
+pixelpeak-media-postgresql-1 5432/tcp
 ```
