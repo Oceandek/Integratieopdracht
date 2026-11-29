@@ -53,6 +53,34 @@ authentik_host_browser: http://auth.pixelpeak.test/
 
 Zonder deze instelling neemt de outpost de eerste URL waarmee iemand Authentik opende (hier de SSH-tunnel), en sturen forward-auth-redirects de browser naar een verkeerd adres. Controle vanaf edge01: `curl -s -o /dev/null -w "%{http_code}\n" http://10.20.27.152:9000/outpost.goauthentik.io/ping` geeft `204`.
 
+## Jellyfin OIDC (stap 37)
+
+Jellyfin logt in via Authentik met OpenID Connect; de SSO-plugin in Jellyfin is de client (instellingen in `media01/README.md`). Client ID en client secret staan niet in Git, alleen in Authentik en in de plugin (p10).
+
+| Onderdeel | Waarde |
+|---|---|
+| Application | `Jellyfin`, slug `jellyfin` |
+| Provider | `Jellyfin`, type OAuth2/OpenID Connect, client type **Confidential** (Jellyfin draait op een server en kan een secret bewaren) |
+| Redirect URI | één URI, **Strict**: `http://jellyfin.pixelpeak.test/sso/OID/redirect/authentik` |
+| Scopes | `openid`, `email`, `profile` (`profile` levert de claim `groups`) |
+| Issuer | `http://auth.pixelpeak.test/application/o/jellyfin/` |
+| Binding | expression policy `pp-allow-media-users`: `return ak_is_group_member(request.user, name="pp-media-users")`, order 0, policy engine mode *any* |
+
+**Waarom Strict:** met een regex of meerdere URI's kan een aanvaller een code laten doorsturen naar een ander adres. Eén vast adres is genoeg, want Jellyfin heeft maar één naam achter Traefik.
+
+**Waarom een policy en geen groepsbinding:** de policy heeft **Execution logging** aan. Zo komt elke toelating én elke weigering als event `policy_execution` in de Events (p6.8: een deny is terug te vinden), met de user en het resultaat `true` of `false`. Standaard logt Authentik alleen fouten bij het uitvoeren van een policy, geen gewone weigering.
+
+### Claims in het token
+
+Gecontroleerd met Provider → Preview voor `t-media` (29/11/2026). Alleen de namen, geen token:
+
+`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `acr`, `jti`, `email`, `email_verified`, `name`, `given_name`, `preferred_username`, `nickname`, `groups`
+
+- `groups` bevat `pp-media-users`: daarop beslist de plugin (Role Claim `groups`, Roles `pp-media-users`).
+- `preferred_username` is de Authentik-username (`t-media`); `email` en `name` zijn leeg bij de testusers (dataminimalisatie, niets ingevuld).
+- `sub` is een hash, niet de username of het interne ID (subject mode van de provider).
+- `iss` is exact de issuer hierboven; de plugin controleert die.
+
 ## `akadmin` (break-glass)
 
 - `akadmin` is het eerste account uit de initial setup (groep `authentik Admins`). We gebruiken het **niet** voor gewoon beheer, alleen als noodtoegang: als geen enkel persoonlijk IT-account meer kan inloggen (bijvoorbeeld TOTP kwijt of een fout in een flow).
