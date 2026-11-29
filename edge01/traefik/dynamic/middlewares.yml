@@ -10,6 +10,13 @@ http:
         referrerPolicy: "strict-origin-when-cross-origin"
         browserXssFilter: true
 
+    security-headers-jellyfin:     # idem, maar frames van dezelfde site toegelaten (stap 37)
+      headers:                     # de SSO-plugin laadt Jellyfin in een iframe om de login te bewaren;
+        contentTypeNosniff: true   # met DENY blijft de login hangen op "Logging in...". Andere sites mogen
+        customFrameOptionsValue: "SAMEORIGIN"   # Jellyfin nog altijd niet inbedden (clickjacking).
+        referrerPolicy: "strict-origin-when-cross-origin"
+        browserXssFilter: true
+
     strip-identity-headers:        # verwijdert identity-headers die een client zelf meestuurt (IAM-02)
       headers:
         customRequestHeaders:      # een lege waarde verwijdert de header
