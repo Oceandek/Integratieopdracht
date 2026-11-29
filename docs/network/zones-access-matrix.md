@@ -65,7 +65,7 @@ Mijlpaal week 4 (p6.1, p6.3). Beheer is alleen voor de IT-rol: Ocean (S1) en Nic
 | Wijzigingen | configuratie alleen via Git: branch, PR met review van de ander, merge, dan `sudo pp-deploy main` op de VM; elke wijziging in de change-log | ruleset `main-bescherming`, `docs/operations/change-log.md` |
 | Containers | `sudo docker`, niemand zit in de groep `docker` | ADR 0002 |
 | Tailscale | Ocean is Owner, Nicolas is Admin (reserve); alleen admins mogen tags geven | Tailscale-console, ADR 0004 |
-| Authentik-beheer | alleen de groep `pp-it-admins` met TOTP; `akadmin` alleen als break-glass | Authentik (deel S2) |
+| Authentik-beheer | alleen de groep `pp-it-admins`, met de persoonlijke accounts `s1-admin` en `s2-admin`, elk met TOTP op een eigen authenticator (seed nergens bewaard); `akadmin` alleen als break-glass | Authentik: een ingesteld TOTP-toestel maakt de code verplicht bij het inloggen (stap 35, 29/11) |
 | Proxmox | de host en de GUI (8006) worden beheerd door de docent; wij gebruiken alleen onze VM's en hun console | Proxmox-login van de docent (F18), risico in het risicoregister |
 | Break-glass | geraakt SSH niet meer binnen (bv. een fout in de firewall): console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`. Bij het activeren van de firewall gebruiken we een timer die de tabel na 3 minuten zelf verwijdert (ADR 0003) | Proxmox-console |
 
@@ -82,7 +82,7 @@ Mijlpaal week 4 (p6.1, p6.5). Logs blijven op de VM's; er gaat niets naar een ex
 | Containers | `sudo docker compose logs <service>` in `/opt/pixelpeak/<vm>` | log-driver `local`, 3 bestanden van 10 MB per container (stap 13) |
 | Traefik-accesslog | JSON naar stdout, dus via `docker compose logs traefik` op edge01; zonder request-pad en zonder headers | zoals de containers |
 | DNS-vragen | CoreDNS (`log`-plugin): `docker compose logs dns` op edge01 | zoals de containers |
-| Authentik | Admin-interface, **Events** (logins, mislukte logins, wijzigingen) | bewaartermijn van Authentik zelf |
-| Tailscale | admin console, **Logs** (wijzigingen aan policy en nodes) | bewaartermijn van Tailscale |
+| Authentik | Admin-interface, **Events** (logins, mislukte logins, wijzigingen) | 365 dagen: *Event retention* `days=365` (standaard, gecontroleerd op 29/11 onder System > Settings); geldt per event vanaf het moment dat het geschreven wordt |
+| Tailscale | admin console, **Logs** (wijzigingen aan policy en nodes) | 90 dagen, niet aan te passen (configuration audit logs, Tailscale-docs); langer bewaren kan alleen via export, dat doen we niet |
 
 **Wat niet in een log, in Git, in een screenshot of in het dossier mag (p10):** wachtwoorden, tokens en API-keys, cookies, TOTP-seeds, uitnodigings- en loginlinks, en Jellyfin-paden met een `api_key`. Daarom staat het pad uit in de accesslog (ADR 0006). Uitvoer die we als bewijs gebruiken, maken we eerst schoon.

@@ -1,6 +1,7 @@
-# game01: Minecraft Java-server (stap 27, p6.11). De wereldkaart komt er later bij.
+# game01: Minecraft Java-server (stap 27, p6.11) en de statische wereldkaart (stap 34, p6.10).
 # Versie, image-tag en whitelist staan in .env (niet in Git), zie .env.example.
 # 25565 is open op het lab- en het Tailscale-adres (F07, F08); RCON staat uit en 25575 is dicht in nftables (F10).
+# De kaart luistert alleen op 10.20.27.153:8082; nftables laat alleen edge01 (Traefik) toe (F05, F06).
 
 name: pixelpeak-game
 
@@ -31,6 +32,19 @@ services:
     mem_limit: 2560m
     cpus: 1.5
     stop_grace_period: 60s              # tijd om de wereld netjes op te slaan
+
+  map:
+    image: docker.io/library/nginx:1.30.6-alpine   # zelfde versie als de join-pagina op media01
+    restart: unless-stopped
+    ports:
+      - "10.20.27.153:8082:80"         # alleen het labadres, niet het Tailscale-adres
+    volumes:
+      - /srv/map:/usr/share/nginx/html:ro   # uitvoer van world-map/render.sh, niet in Git
+    mem_limit: 256m                     # p6.10: kaartwebcontainer max. 256 MB
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
 
 volumes:
   mc-data:
