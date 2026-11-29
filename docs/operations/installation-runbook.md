@@ -324,6 +324,36 @@ Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{ht
 
 **Na de eerste start:** Authentik staat op `/setup`. Wie die pagina als eerste opent, kiest het wachtwoord van `akadmin`. Doe de initial setup (stap 35) voor Traefik de route `auth.pixelpeak.test` opent (stap 32).
 
+## 9. Traefik (stap 32)
+
+Voorwaarden: CoreDNS draait op edge01 en `/opt/pixelpeak/edge01/.env` bevat `EDGE_TS_IP` (sectie 6); de media01-stack draait (sectie 8); de initial setup van Authentik is gedaan (sectie 11), anders opent Traefik `/setup` voor iedereen. Uitleg van de config: `docs/access/reverse-proxy.md`.
+
+### Starten (op edge01)
+
+```bash
+sudo pp-deploy <branch of main> && cd /opt/pixelpeak/edge01
+sudo grep -c '^EDGE_TS_IP=' .env          # 1: niet overschrijven met .env.example, anders luistert DNS niet meer op het Tailscale-adres
+sudo docker compose up -d traefik         # alleen Traefik; geen --remove-orphans (CoreDNS draait in hetzelfde project)
+sudo docker compose ps                    # dns Up, traefik healthy (na ± 30 s)
+```
+
+Een wijziging in `traefik/dynamic/` (routes, middlewares) zou zonder herstart opgepikt moeten worden na `pp-deploy` (`watch: true`; nog niet getest, komt in stap 41). Een wijziging in `traefik/traefik.yml` vraagt `sudo docker compose restart traefik`.
+
+### Controles
+
+```bash
+sudo docker compose logs traefik | grep -E ' (ERR|WRN) '           # niets
+sudo ss -tlnp | grep ':80 '                                        # alleen 10.20.27.151:80 en <EDGE_TS>:80
+dig @10.20.27.151 jellyfin.pixelpeak.test +short                   # 10.20.27.151 (DNS werkt nog)
+dig @<EDGE_TS> jellyfin.pixelpeak.test +short                      # <EDGE_TS>
+sudo docker compose logs traefik --since 15m --no-log-prefix | grep RouterName \
+  | jq -r '[.ClientHost,.RequestHost,.RouterName,.entryPointName,.DownstreamStatus]|@tsv'
+```
+
+Vanaf een laptop: `curl.exe -sI --resolve join.pixelpeak.test:80:10.20.27.151 http://join.pixelpeak.test/` geeft `200` met `X-Content-Type-Options: nosniff`; auth en jellyfin `302`; een onbekende host `404`; `Test-NetConnection 10.20.27.151 -Port 8080` `False` (geen dashboard).
+
+Let op: `docker compose` werkt alleen in `/opt/pixelpeak/edge01`; elders geeft het "no configuration file provided". In de accesslog heet het veld `entryPointName`, met een kleine e.
+
 ## 11. Authentik (stap 35)
 
 Voorwaarden: de media01-stack draait en Authentik staat op `/setup` (sectie 8). Traefik op edge01 heeft de route `auth.pixelpeak.test` nog **niet** open: zo kan niemand anders in het lab of op de tailnet de setup als eerste doen. De configuratie staat in de database van Authentik (niet in Git); de uitleg per groep en user staat in `media01/authentik/README.md`.
@@ -376,6 +406,7 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 
 | Image | Tag | Waarom deze versie | Gecontroleerd op |
 |---|---|---|---|
+| `docker.io/library/traefik` | `v3.7.19` | recentste stabiele v3-release op het moment van stap 30 (13/11/2026); met deze versie de config lokaal getest (stap 30). Het stappenplan gaf `v3.1.7` als voorbeeld. | 17/11/2026 |
 | `docker.io/coredns/coredns` | `1.11.3` | versie uit het stappenplan; heeft de plugins `bind` en `file` die we nodig hebben. | 24/11/2026 |
 
 ### game01
@@ -405,4 +436,5 @@ Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie
 | Jellyfin | `curl` naar `/health` | in `compose.yml` (de image bevat zelf ook een healthcheck en `curl`) |
 | adminapp | Python `urllib` naar `/healthz` | in `compose.yml` (de Python-image heeft geen healthcheck) |
 | join-pagina | `wget --spider` naar `/` | in `compose.yml` (de nginx-image heeft geen healthcheck) |
+| Traefik (`edge01`) | `traefik healthcheck --ping` | in `compose.yml`; gebruikt het entrypoint `ping` op `127.0.0.1:8082` in de container, dat niet gepubliceerd is |
 | CoreDNS (`edge01`) | geen | de image heeft geen shell en geen `curl`, dus een `healthcheck` in compose kan niets uitvoeren. We controleren met `dig` (zie sectie 6); `restart: unless-stopped` start hem opnieuw als het proces stopt. |

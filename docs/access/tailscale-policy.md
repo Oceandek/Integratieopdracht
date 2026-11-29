@@ -143,7 +143,7 @@ T-PT> tailscale netcheck                (meting 4, eduroam, door S2)
         * PortMapping:
         * Nearest DERP: Amsterdam
 game01$ tailscale status                (tijdens de join van S2)
-100.118.113.78  nicolaslaptop  nicolashongerloot@  windows  active; relay "ams", tx 3000316 rx 1498516
+100.118.113.78  nicolaslaptop  <S2_LOGIN>          windows  active; relay "ams", tx 3000316 rx 1498516
 ```
 
 `tailscale ping game01` vanaf de laptop van S1 geeft `no such host`: S1 zit niet in `group:minecraft`, dus game01 staat niet in de netmap van S1. Dat is de policy die werkt (zelfde reden als `VPN-03`), geen fout. Het pad naar game01 is daarom gemeten bij S2, die wel in `group:minecraft` zit (meting 4).
