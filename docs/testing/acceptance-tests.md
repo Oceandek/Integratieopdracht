@@ -12,7 +12,7 @@ We zijn met twee studenten, terwijl de opdracht er drie veronderstelt. Eén stud
 
 | ID | Toestel | Gebruikt als |
 |---|---|---|
-| `T-IT1` | laptop S1 (NetBird + Tailscale) | IT-beheerder; Tailscale-gebruiker **zonder** Minecraft-groep; Authentik-users `t-media`, `t-map` |
+| `T-IT1` | schoollaptop S1 (NetBird + Tailscale); tot 30/11/2026 een pc thuis (Tailscale-node `ocean`) | IT-beheerder; Tailscale-gebruiker **zonder** Minecraft-groep; Authentik-users `t-media`, `t-map` |
 | `T-PT` | laptop S2 (NetBird + Tailscale) | Tailscale-gebruiker **in** `group:minecraft` (de playtester); ook IT-beheerder |
 | `T-LAB` | shell op de Proxmox-host `10.20.27.6` | publieke labzijde / Guest: labclient zonder Tailscale en zonder SSH-rechten op de VM's. Alleen `curl`, `ping` en poorttests, niets installeren |
 | `T-OUT` | smartphone op 4G zonder Tailscale | Guest buiten het lab |
