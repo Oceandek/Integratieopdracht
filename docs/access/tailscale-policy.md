@@ -19,7 +19,7 @@ De opdracht vraagt één gecontroleerde project-tailnet voor het team (p6.4). We
 
 ### Aandachtspunten
 
-- **Proefperiode:** de nieuwe tailnet startte met een *Enterprise trial* van 14 dagen (vanaf 16/11/2026). We kiezen geen betalend plan; daarna valt de tailnet terug op het gratis plan. We gebruiken alleen functies die ook in het gratis plan zitten (tags, groepen in de policy, policy-tests, Split DNS, MagicDNS). Na de proefperiode controleren we dat de policy en de tests nog werken.
+- **Proefperiode:** de nieuwe tailnet startte met een *Enterprise trial* van 14 dagen (vanaf 16/11/2026). We gingen ervan uit dat de tailnet daarna vanzelf terugvalt op het gratis plan. Dat klopte niet helemaal: op 30/11/2026 bleven de bestaande toestellen werken, maar een nieuw toestel (de schoollaptop) kon niet verbinden ("your trial has ended") tot we een plan kozen. We kozen het gratis *Personal*-plan, zonder betaalgegevens (issue #93). We gebruiken alleen functies die daarin zitten (tags, groepen in de policy, policy-tests, Split DNS, MagicDNS). Controle na de keuze: de laptop verbindt, `Resolve-DnsName jellyfin.pixelpeak.test` geeft `100.126.61.51`, en `tailscale status` op edge01 staat op `Running` met alle toestellen online. De policy zelf testen we opnieuw in stap 38 (`VPN-01`, `VPN-04`).
 - **Oude tailnet:** de oude tailnet `oceandek.github` bestaat nog, met een subnetroute via `vm2`. Het toestel waarmee Ocean test, mag alleen in de project-tailnet aangemeld zijn. In stap 24 controleren we dat labverkeer niet via de oude subnetroute loopt.
 
 ## Policy
