@@ -1,7 +1,8 @@
 # Traefik dynamic config: routers en services (p6.5).
 # Elke router luistert op beide entrypoints (lab en tailnet): dezelfde webroutes lokaal en via Tailscale.
-# Backends op media01 (10.20.27.152); alleen edge01 bereikt die poorten (nftables, F03/F04).
-# Nog niet hier: admin en map (forward auth) en de route voor het Authentik-outpostpad: die volgen in stap 41.
+# Backends op media01 (10.20.27.152) en de kaart op game01 (10.20.27.153); alleen edge01 bereikt die poorten (nftables, F03/F04, F06).
+# admin en map staan achter forward auth (stap 41). Het outpostpad heeft een eigen router met prioriteit 100 en GEEN
+# forward auth: anders moet je ingelogd zijn om in te loggen (redirectlus).
 
 http:
   routers:
@@ -23,6 +24,24 @@ http:
       service: jellyfin
       middlewares: [security-headers-jellyfin] # SAMEORIGIN i.p.v. DENY voor de SSO-plugin; WebSockets werken native in Traefik v3; login via OIDC (p6.8)
 
+    protected-outpost:                         # login-pad van de embedded outpost, voor admin en map
+      rule: "(Host(`admin.pixelpeak.test`) || Host(`map.pixelpeak.test`)) && PathPrefix(`/outpost.goauthentik.io/`)"
+      entryPoints: [lab, tailnet]
+      priority: 100                            # hoger dan de Host-regels hieronder, anders vangen admin en map dit pad
+      service: authentik-outpost               # bewust geen middlewares: geen forward auth op het loginpad
+
+    admin:
+      rule: "Host(`admin.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      service: adminapp
+      middlewares: [strip-identity-headers, authentik-forward, security-headers]   # volgorde: eerst strippen, dan echte headers (p6.9)
+
+    map:
+      rule: "Host(`map.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      service: worldmap
+      middlewares: [strip-identity-headers, authentik-forward, security-headers]
+
   services:
     join:
       loadBalancer:
@@ -35,3 +54,12 @@ http:
       loadBalancer:
         passHostHeader: true
         servers: [{ url: "http://10.20.27.152:8096" }]
+    authentik-outpost:
+      loadBalancer:
+        servers: [{ url: "http://10.20.27.152:9000/outpost.goauthentik.io" }]
+    adminapp:
+      loadBalancer:
+        servers: [{ url: "http://10.20.27.152:8080" }]
+    worldmap:                                  # kaart op game01 (stap 34); F06 laat alleen edge01 toe
+      loadBalancer:
+        servers: [{ url: "http://10.20.27.153:8082" }]
