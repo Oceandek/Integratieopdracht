@@ -49,3 +49,30 @@ Lokaal Jellyfin-beheeraccount uit de setup-wizard, voor als Authentik (OIDC, sta
 - `sudo docker stats --no-stream pixelpeak-media-jellyfin-1` tijdens het afspelen: 321 MiB van 2 GiB.
 
 Bewijs: `PRX-01` (deel 2) in `docs/testing/acceptance-tests.md`.
+
+## SSO-plugin en OIDC (stap 37)
+
+Gebruikers loggen in via Authentik (OpenID Connect) met de knop *Aanmelden met PixelPeak SSO*; de Authentik-kant staat in `media01/authentik/README.md`. Client ID en client secret staan alleen in Authentik en in de plugin, niet in Git (p10).
+
+| Instelling | Waarde | Waarom |
+|---|---|---|
+| Plugin | *SSO Authentication* (`9p4/jellyfin-plugin-sso`) **4.0.0.4** | laatste release, `targetAbi 10.11`; vastgezet (charter, beslissing 5) |
+| Repository | `https://raw.githubusercontent.com/9p4/jellyfin-plugin-sso/manifest-release/manifest.json` (naam `SSO`) | officiële manifest van de plugin |
+| Name of OID Provider | `authentik` | bepaalt de paden `/sso/OID/start/authentik` en `/sso/OID/redirect/authentik` (moet gelijk zijn aan de redirect URI in Authentik) |
+| OID Endpoint | `http://auth.pixelpeak.test/application/o/jellyfin/` | de issuer van de provider; de container bereikt die naam via edge01 |
+| Enabled, Enable Authorization by Plugin | aan | de plugin beslist wie binnen mag |
+| Roles / Role Claim | `pp-media-users` / `groups` | alleen wie in die groep zit krijgt een Jellyfin-account (tweede controle na de policy in Authentik) |
+| Enable All Folders | aan | er is maar één bibliotheek |
+| Scheme Override | `http` | geen TLS in het minimum (ADR 0007): de plugin bouwt de redirect URI anders met `https` |
+| Disable OpenID HTTPS Discovery (Insecure) | aan | zonder deze optie weigert de OIDC-bibliotheek een discovery-document via HTTP (`HTTPS required`); zie hieronder |
+| Login disclaimer (Branding) | formulier met de knop naar `/sso/OID/start/authentik` | de knop op het loginscherm |
+
+**Afwijking: discovery over HTTP.** Zonder TLS kan iemand op het lab-LAN het discovery-document in theorie vervalsen. Het verkeer van de container naar Authentik loopt via edge01 over het lab; via Tailscale is het verkeer van de gebruikers versleuteld. Zelfde restrisico als R10 (geen TLS); TLS met een interne CA is de uitbreiding (p13).
+
+**Traefik: `X-Frame-Options: SAMEORIGIN` voor Jellyfin.** De pagina *Logging in...* van de plugin laadt Jellyfin in een iframe om de login te bewaren. Met `DENY` (de standaard van `security-headers`) blokkeerde de browser dat en bleef de login hangen. Alleen de Jellyfin-route krijgt daarom `security-headers-jellyfin` (`docs/access/reverse-proxy.md`).
+
+### Accounts
+
+- Wie via SSO inlogt, krijgt bij de eerste login automatisch een Jellyfin-account met de Authentik-username (bv. `t-media`). Geen apart wachtwoord in Jellyfin.
+- `pp-breakglass`: lokaal noodaccount (zie hierboven), voor als Authentik niet werkt.
+- `s1-admin`: persoonlijk lokaal beheeraccount van S1 (aangemaakt door S2 op 29/11/2026), om de plugin te installeren en in te stellen, zodat S1 het wachtwoord van `pp-breakglass` niet nodig heeft.
