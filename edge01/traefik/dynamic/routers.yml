@@ -21,7 +21,7 @@ http:
       rule: "Host(`jellyfin.pixelpeak.test`)"
       entryPoints: [lab, tailnet]
       service: jellyfin
-      middlewares: [security-headers]          # WebSockets werken native in Traefik v3; login via OIDC (p6.8)
+      middlewares: [security-headers-jellyfin] # SAMEORIGIN i.p.v. DENY voor de SSO-plugin; WebSockets werken native in Traefik v3; login via OIDC (p6.8)
 
   services:
     join:
