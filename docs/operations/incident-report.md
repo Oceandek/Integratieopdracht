@@ -34,7 +34,7 @@ DNS -> edgeadres (lab of Tailscale) -> Traefik -> OIDC -> Authentik -> Jellyfin
 
 ## 3. Hypothesen in logische volgorde
 
-We volgden de keten van voor naar achter, telkens met de goedkoopste controle eerst.
+We volgden de keten van voor naar achter, telkens met de goedkoopste controle eerst. DNS, het edgeadres en de Traefik-route hebben we niet apart getest: de Jellyfin-pagina en de SSO-knop laadden via `jellyfin.pixelpeak.test`, dus die schakels werkten al. We zochten daarom eerst in de stappen van de login zelf (OIDC, Authentik, plugin). Dat Traefik toch meespeelde, via een security header en niet via de route, zagen we pas in de browser (H5).
 
 | # | Hypothese | Controle | Resultaat |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Een fout in Authentik, de policy of de redirect URI was het dus niet: Authentik 
 | `curl -s -o /dev/null -D - -H "Host: jellyfin.pixelpeak.test" http://10.20.27.151/` | `X-Frame-Options: SAMEORIGIN` |
 | zelfde voor `Host: join.pixelpeak.test` | `X-Frame-Options: DENY` (andere routes ongewijzigd) |
 | `sudo docker compose ps` op edge01 na `pp-deploy main` (30/11) | traefik `healthy`, dns `Up` |
-| Login vanaf een ander toestel (schoollaptop, 30/11) | lukt via SSO |
+| Login vanaf een ander toestel (schoollaptop, 30/11), via Tailscale: hosts-regel uit, `Resolve-DnsName jellyfin.pixelpeak.test` geeft `100.126.61.51`, dus entrypoint `tailnet` | lukt via SSO |
 
 De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) volgt in stap 38 (`JEL-02`).
 
@@ -123,4 +123,5 @@ De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) volgt 
 | Negatieve test `JEL-02` (gebruiker buiten `pp-media-users` geweigerd, `policy_execution` met `false`) | Ocean en Nicolas | stap 38 |
 | Bij de forward-auth-routes (admin, map) nakijken dat `DENY` daar geen login breekt | Ocean | stap 41 en 42 |
 | Bij de eindtests `X-Frame-Options` per route opnieuw controleren | Ocean | stap 45 |
+| R10 aanvullen: ook de client secret en de code gaan onversleuteld van media01 via edge01 naar Authentik, en de discovery loopt over HTTP | Nicolas | stap 49 |
 | TLS met een interne CA als uitbreiding: dan kan de HTTPS-discovery terug aan | team | buiten de minimumscope (p13), als restrisico R10 |
