@@ -98,7 +98,8 @@ De adminapp en de wereldkaart hebben zelf geen login. Traefik vraagt bij elke re
 - Beide policies hebben **Execution logging** aan, net als `pp-allow-media-users`: elke toelating en weigering komt als `policy_execution` in de Events (p6.8).
 - `pp-it-admins` mag ook de kaart zien: IT moet de dienst kunnen controleren zonder zichzelf in `pp-map-viewers` te zetten (p6.10, motivatie in ADR 0008).
 - Beide applications zitten in de **embedded outpost** (Applications → Outposts → Edit → Applications). Jellyfin niet: dat gebruikt OIDC en praat zelf met Authentik.
-- Token validity van beide providers: `hours=24` (standaard).
+- Token validity: admin-provider **`hours=1`**, kaart-provider `hours=24` (standaard). Na de step-up zet de outpost een eigen cookie voor `admin.pixelpeak.test`; zolang die geldig is, komt er geen nieuwe TOTP-vraag. Korter = een gestolen cookie werkt minder lang (ADR 0008, review #100).
+- De applications, providers en policies van stap 40 zijn in de UI gemaakt en staan (nog) niet als code in Git. Na de tests van stap 42 exporteren we ze als blueprint, zoals `pp-enrollment.yaml`, nadat we de export op secrets hebben nagekeken (p10).
 
 ### Step-up flow `pp-admin-step-up`
 
