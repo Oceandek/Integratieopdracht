@@ -12,7 +12,7 @@ We zijn met twee studenten, terwijl de opdracht er drie veronderstelt. Eén stud
 
 | ID | Toestel | Gebruikt als |
 |---|---|---|
-| `T-IT1` | schoollaptop S1 (NetBird + Tailscale); tot 30/11/2026 een pc thuis (Tailscale-node `ocean`) | IT-beheerder; Tailscale-gebruiker **zonder** Minecraft-groep; Authentik-users `t-media`, `t-map` |
+| `T-IT1` | schoollaptop S1 (NetBird + Tailscale); voor een deel van de tests een pc thuis van S1 (ook NetBird + Tailscale, zelfde rol) | IT-beheerder; Tailscale-gebruiker **zonder** Minecraft-groep; Authentik-users `t-media`, `t-map` |
 | `T-PT` | laptop S2 (NetBird + Tailscale) | Tailscale-gebruiker **in** `group:minecraft` (de playtester); ook IT-beheerder |
 | `T-LAB` | shell op de Proxmox-host `10.20.27.6` | publieke labzijde / Guest: labclient zonder Tailscale en zonder SSH-rechten op de VM's. Alleen `curl`, `ping` en poorttests, niets installeren |
 | `T-OUT` | smartphone op 4G zonder Tailscale | Guest buiten het lab |
@@ -64,7 +64,7 @@ De echte Tailscale-logins staan niet in Git. Wachtwoorden, TOTP-seeds en uitnodi
 | `IAM-06` | lifecycle | S2 | | | | | | | | | | |
 | `MAP-01` | positief | S2 | | | | | | | | | | |
 | `MAP-02` | negatief | S2 | | | | | | | | | | |
-| `MAP-03` | segmentatie | S1 | 27/11/2026 | Ocean | `ocean` op edge01; `T-LAB` (Proxmox-shell); `T-IT1` met Tailscale en NetBird | kaartcontainer `map` draait op game01 (stap 34), firewall van stap 18 (F05, F06); deel backend, het deel via Traefik volgt in stap 42 | vanaf edge01 `curl -sI http://10.20.27.153:8082/`, ook met een vervalste `X-Authentik-Username`; vanaf T-LAB `curl -m5 -sI http://10.20.27.153:8082/`; vanaf T-IT1 `Test-NetConnection` naar `100.102.206.95:8082` en `10.20.27.153:8082`; op game01 `ss -tln` en `docker stats` | alleen edge01 bereikt de backend; niet via de tailnet; de backend geeft met een vervalste header niets extra (statische kaart, geen eigen login); container onder 256 MiB | edge01: `200 OK` (`<title>uNmINeD`), met nep-header ook gewoon `200 OK`; T-LAB: `timeout (exit 28)`; T-IT1: 2 keer `False`; game01 luistert alleen op `10.20.27.153:8082`; `map` 3,4 MiB / 256 MiB | PASS (deel backend) | uitvoer hieronder (MAP-03, 27/11); screenshots buiten de repo | #76 |
+| `MAP-03` | segmentatie | S1 | 27/11 en 01/12/2026 | Ocean | `ocean` op edge01; `T-LAB` (Proxmox-shell); `T-IT1` met Tailscale en NetBird (01/12: pc thuis via NetBird) | kaartcontainer `map` draait op game01 (stap 34), firewall van stap 18 (F05, F06); vanaf 01/12 ook de route `map` met forward auth (stap 41) en de provider `PixelPeak Map` (stap 40) | **backend (27/11):** vanaf edge01 `curl -sI http://10.20.27.153:8082/`, ook met een vervalste `X-Authentik-Username`; vanaf T-LAB `curl -m5 -sI http://10.20.27.153:8082/`; vanaf T-IT1 `Test-NetConnection` naar `100.102.206.95:8082` en `10.20.27.153:8082`; op game01 `ss -tln` en `docker stats`. **Via Traefik (01/12):** zonder login naar `map.pixelpeak.test` met een vervalste `X-Authentik-Groups: pp-map-viewers`, en met `X-Authentik-Username: t-map` erbij (`curl.exe --resolve` naar `10.20.27.151`); opnieuw `10.20.27.153:8082` vanaf T-IT1 en T-LAB | alleen edge01 bereikt de backend; niet via de tailnet; via Traefik geeft een vervalste header geen toegang: `302` naar de login van Authentik; container onder 256 MiB | 27/11: edge01 `200 OK` (`<title>uNmINeD`), met nep-header ook `200 OK` (statische kaart); T-LAB `timeout (exit 28)`; T-IT1 2 keer `False`; game01 luistert alleen op `10.20.27.153:8082`; `map` 3,4 MiB / 256 MiB. 01/12: beide vervalste varianten `302` naar `auth.pixelpeak.test/application/o/authorize/` met `redirect_uri` `http://map.pixelpeak.test/outpost.goauthentik.io/callback`, geen kaart; T-IT1 `TcpTestSucceeded: False`; T-LAB opnieuw `exit 28` | PASS | uitvoer hieronder (MAP-03, 27/11 en 01/12); screenshots buiten de repo | #76, #104 |
 | `FAIL-01` | uitval | S2 | | | | | | | | | | |
 | `MC-01` | positief | S1 | 24/11/2026 | Ocean | `T-IT1` via NetBird (labpad), Minecraft Java 26.3, `FastmOcean` op de whitelist | Minecraft 26.3 draait op game01 (stap 27), whitelist uit `MC_WHITELIST` | joinen op `10.20.27.153`; een torentje bouwen; persistentie: `sudo docker compose down && sudo docker compose up -d` (zonder `-v`) en opnieuw joinen | join lukt; het bouwwerk staat er na een nieuwe container nog (volume `mc-data`) | join lukt (`FastmOcean joined the game`); torentje bij `-231 96 -220` staat er na `down`/`up -d` nog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
 | `MC-01` | positief | S2 | 27/11/2026 | Nicolas | `T-PT` via Tailscale (zie `VPN-02`), `TacticalNuke_DJ` op de whitelist | idem; NetBird uit | joinen op `minecraft.pixelpeak.test` | join lukt via Tailscale | eerst geweigerd op versie (launcher niet op 26.3); met een installatie op exact 26.3: join lukt, chatbericht `<TacticalNuke_DJ> hallo` in de serverlog | PASS | uitvoer hieronder (Minecraft, 24/11 en 27/11); screenshots buiten de repo | #73 |
@@ -281,6 +281,20 @@ T-IT1>  Test-NetConnection 100.102.206.95 -Port 8082 -InformationLevel Quiet    
 T-IT1>  Test-NetConnection 10.20.27.153 -Port 8082 -InformationLevel Quiet            False
 game01$ ss -tln | grep 8082                     LISTEN 10.20.27.153:8082
 game01$ sudo docker stats --no-stream           pixelpeak-game-map-1   3.367MiB / 256MiB
+```
+
+### MAP-03 deel via Traefik (01/12/2026 ± 17:43-17:50, Ocean, `T-IT1` via NetBird, `T-LAB`)
+
+Na stap 40 (provider `PixelPeak Map`) en stap 41 (route `map` met forward auth). `client_id` en `state` uit de redirect weggelaten (p10).
+
+```text
+T-IT1> curl.exe -si --resolve map.pixelpeak.test:80:10.20.27.151 -H "X-Authentik-Groups: pp-map-viewers" http://map.pixelpeak.test/
+HTTP/1.1 302 Found
+Location: http://auth.pixelpeak.test/application/o/authorize/?client_id=<weg>&redirect_uri=http%3A%2F%2Fmap.pixelpeak.test%2Foutpost.goauthentik.io%2Fcallback%3FX-authentik-auth-callback%3Dtrue&response_type=code&scope=...&state=<weg>
+T-IT1> idem met -H "X-Authentik-Username: t-map" -H "X-Authentik-Groups: pp-map-viewers"
+HTTP/1.1 302 Found      (zelfde Location)
+T-IT1> Test-NetConnection 10.20.27.153 -Port 8082        TcpTestSucceeded: False
+T-LAB$ curl -m5 -sI http://10.20.27.153:8082/ ; echo "exit $?"        exit 28
 ```
 
 ### PRX-02, PRX-03, WEB-02 (27/11 en 29/11/2026, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
