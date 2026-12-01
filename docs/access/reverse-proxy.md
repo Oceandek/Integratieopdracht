@@ -29,8 +29,9 @@ Elke router luistert op `lab` en `tailnet`: lokaal en via Tailscale zijn de webr
 | `join.pixelpeak.test` | `join` | `http://10.20.27.152:8081` (nginx, media01) | `security-headers` | geen, bewust publiek (p6.7) |
 | `auth.pixelpeak.test` | `authentik` | `http://10.20.27.152:9000` (Authentik, media01) | `security-headers` | flows van Authentik zelf |
 | `jellyfin.pixelpeak.test` | `jellyfin` | `http://10.20.27.152:8096` (Jellyfin, media01) | `security-headers-jellyfin` | OIDC via Authentik (stap 37) |
-| `admin.pixelpeak.test` | - | adminapp op media01 | forward auth | **volgt in stap 41** |
-| `map.pixelpeak.test` | - | kaart op game01 | forward auth | **volgt in stap 41** |
+| `admin.pixelpeak.test` + `map.pixelpeak.test`, pad `/outpost.goauthentik.io/` | `protected-outpost` (prioriteit 100) | `http://10.20.27.152:9000` (embedded outpost, media01; het pad `/outpost.goauthentik.io/` komt uit het request, Traefik voegt niets toe) | geen | geen: dit pad **is** de login (start, callback) |
+| `admin.pixelpeak.test` | `admin` | `http://10.20.27.152:8080` (adminapp, media01) | `strip-identity-headers`, `authentik-forward`, `security-headers` | forward auth via Authentik (stap 41) |
+| `map.pixelpeak.test` | `map` | `http://10.20.27.153:8082` (wereldkaart, game01) | `strip-identity-headers`, `authentik-forward`, `security-headers` | forward auth via Authentik (stap 41) |
 
 Een onbekende host krijgt een `404` van Traefik zelf. De backendpoorten op media01 zijn alleen bereikbaar vanaf edge01 (nftables, F03/F04); een eindgebruiker komt er dus alleen langs Traefik (p6.5).
 
@@ -40,8 +41,20 @@ Een onbekende host krijgt een `404` van Traefik zelf. De backendpoorten op media
 |---|---|---|
 | `security-headers` | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-XSS-Protection` | op alle routes behalve Jellyfin (p6.5) |
 | `security-headers-jellyfin` | dezelfde headers, maar `X-Frame-Options: SAMEORIGIN` | alleen Jellyfin (stap 37): de SSO-plugin laadt Jellyfin in een iframe van dezelfde site om de login te bewaren; met `DENY` bleef de login hangen op *Logging in...*. Andere sites mogen Jellyfin nog altijd niet inbedden (clickjacking) |
-| `strip-identity-headers` | verwijdert `X-Authentik-*`-headers die een client zelf meestuurt | komt op admin en map (stap 41) |
-| `authentik-forward` | forward auth naar de embedded outpost (`10.20.27.152:9000`); geeft alleen username, groups, name, meta-app en meta-provider door, niet email en uid (p6.9) | komt op admin en map (stap 41) |
+| `strip-identity-headers` | verwijdert `X-Authentik-*`-headers die een client zelf meestuurt | admin en map |
+| `authentik-forward` | forward auth naar de embedded outpost (`10.20.27.152:9000`); geeft alleen username, groups, name, meta-app en meta-provider door, niet email en uid (p6.9) | admin en map |
+
+## Forward auth: outpostroute en volgorde (stap 41)
+
+**Outpostroute met prioriteit 100, zonder forward auth.** Bij een eerste bezoek aan admin of map stuurt `authentik-forward` de browser naar de login van Authentik (`auth.pixelpeak.test/application/o/authorize/`), met als `redirect_uri` het pad `/outpost.goauthentik.io/callback` op **dezelfde** host (bv. `http://admin.pixelpeak.test/outpost.goauthentik.io/callback`). Na de login komt de browser daar terug, en de outpost zet dan zijn cookie voor die host. Dat pad moet naar de outpost gaan, niet naar de adminapp of de kaart, en het mag zelf geen forward auth hebben: anders vraagt de login om een login, een redirectlus. Traefik kiest bij twee passende routers de hoogste prioriteit; standaard is dat de lengte van de regel. De outpostregel is ook langer, maar met een expliciete `priority: 100` hangt het niet af van hoe lang de regels toevallig zijn.
+
+**Volgorde van de middlewares: `strip-identity-headers` -> `authentik-forward` -> `security-headers`.**
+
+1. `strip-identity-headers` eerst: een client kan zelf `X-Authentik-Username: t-it` meesturen. Die header moet weg **voor** forward auth.
+2. `authentik-forward` daarna: na een geldige login zet de outpost de echte `X-authentik-*`-headers op het verzoek. Stond de strip ná forward auth, dan verwijderde hij ook de echte headers en zag de backend geen gebruiker.
+3. `security-headers` als laatste: die werken op het antwoord van de backend (`nosniff`, `X-Frame-Options: DENY`, referrer). `DENY` breekt de login hier niet: forward auth werkt met redirects naar `auth.pixelpeak.test`, niet met een iframe zoals de Jellyfin-plugin (zie incidentrapport). De volledige login test S1 in stap 42.
+
+Controle na de deploy (edge01): `curl -s -o /dev/null -w "%{http_code}\n" -H "Host: admin.pixelpeak.test" http://10.20.27.151/outpost.goauthentik.io/ping` geeft `204`, en `curl -sI -H "Host: admin.pixelpeak.test" http://10.20.27.151/` geeft `302` naar `http://auth.pixelpeak.test/application/o/authorize/` met `redirect_uri` `http://admin.pixelpeak.test/outpost.goauthentik.io/callback` (zelfde voor map). De `client_id` en `state` in die URL horen niet in Git (p10).
 
 ## Logging
 
