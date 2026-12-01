@@ -28,6 +28,8 @@ IT maakt een uitnodiging (persoonlijk, single use, max. 1 uur)
 | Bron | voorbeeldblueprint `example/flows-invitation-enrollment.yaml` van Authentik 2026.8.5, daarna aangepast in de UI |
 | Export in Git | `media01/authentik/blueprints/pp-enrollment.yaml` |
 
+**De flow alleen via Git wijzigen.** De map `media01/authentik/blueprints` is in de server en de worker gemount; de worker past `pp-enrollment.yaml` toe (op 01/12/2026 om 16:26:40 na `pp-deploy main`, *Successful*). Alle objecten staan erin met `state: present`, dus de worker zet ze terug naar wat in het bestand staat wanneer hij het opnieuw toepast. Een wijziging die alleen in de UI gebeurt, kan dus verdwijnen. Een aanpassing gebeurt in het bestand, via een PR, en daarna `sudo pp-deploy main` op media01 (configuratie als code; opmerking van S1 bij de review van #98).
+
 ## Stages in volgorde
 
 | Order | Stage | Type | Wat |
