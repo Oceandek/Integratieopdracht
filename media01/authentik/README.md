@@ -14,7 +14,7 @@ Authentik is de centrale identity provider voor de webdiensten (p6.6). Deze pagi
 |---|---|---|---|
 | `pp-pending-players` | nee | nieuwe kandidaten na registratie met een uitnodiging (stap 36) | mag niets tot IT de aanvraag goedkeurt (p6.6 punt 4) |
 | `pp-playtesters` | nee | goedgekeurde Minecraft-playtesters | geeft op zich geen Jellyfin- of kaarttoegang; Minecraft zelf loopt via Tailscale en de whitelist, niet via Authentik |
-| `pp-map-viewers` | nee | wie de wereldkaart mag zien | binding op de kaartapplicatie (stap 41) |
+| `pp-map-viewers` | nee | wie de wereldkaart mag zien | binding op de kaartapplicatie (stap 40) |
 | `pp-media-users` | nee | Jellyfin-gebruikers | binding op de Jellyfin-applicatie (stap 37) |
 | `pp-it-admins` | **ja** | IT-beheerders | alleen IT beheert Authentik (uitnodigingen, groepen, applicaties) |
 
@@ -40,7 +40,7 @@ Alleen namen en groepen; de wachtwoorden staan niet in Git.
 
 ## TOTP
 
-`t-it` heeft een TOTP-device (User interface → Settings → MFA Devices). Nodig voor de step-up bij de adminapp (stap 40, `IAM-05`). Geen screenshot van de QR-code.
+`t-it` heeft een TOTP-device (User interface → Settings → MFA Devices). Nodig voor de step-up bij de adminapp (stap 40, `IAM-01`). Geen screenshot van de QR-code.
 
 ## Embedded outpost
 
@@ -80,6 +80,45 @@ Gecontroleerd met Provider → Preview voor `t-media` (29/11/2026). Alleen de na
 - `preferred_username` is de Authentik-username (`t-media`); `email` en `name` zijn leeg bij de testusers (dataminimalisatie, niets ingevuld).
 - `sub` is een hash, niet de username of het interne ID (subject mode van de provider).
 - `iss` is exact de issuer hierboven; de plugin controleert die.
+
+## Adminapp en wereldkaart: forward auth (stap 40)
+
+De adminapp en de wereldkaart hebben zelf geen login. Traefik vraagt bij elke request aan de embedded outpost van Authentik of die mag (forward auth); pas als Authentik "ja" zegt, gaat de request door naar de backend. Waarom forward auth en geen OIDC, en waarom de step-up via een authorization flow: ADR 0008. De Traefik-routes zelf staan in `edge01` (stap 41).
+
+| Onderdeel | Adminapp | Wereldkaart |
+|---|---|---|
+| Application (slug) | `PixelPeak Admin` (`pixelpeak-admin`) | `PixelPeak Map` (`pixelpeak-map`) |
+| Provider | `Provider for PixelPeak Admin`, Proxy, **Forward auth (single application)** | `Provider for PixelPeak Map`, idem |
+| External host | `http://admin.pixelpeak.test` | `http://map.pixelpeak.test` |
+| Authorization flow | **`pp-admin-step-up`** (TOTP, zie hieronder) | `default-provider-authorization-implicit-consent` |
+| Binding | expression policy `pp-allow-it-admins`, order 0 | expression policy `pp-allow-map`, order 0 |
+| Expressie | `return ak_is_group_member(request.user, name="pp-it-admins")` | `return ak_is_group_member(request.user, name="pp-map-viewers") or ak_is_group_member(request.user, name="pp-it-admins")` |
+| Policy engine mode | any | any |
+
+- Beide policies hebben **Execution logging** aan, net als `pp-allow-media-users`: elke toelating en weigering komt als `policy_execution` in de Events (p6.8).
+- `pp-it-admins` mag ook de kaart zien: IT moet de dienst kunnen controleren zonder zichzelf in `pp-map-viewers` te zetten (p6.10, motivatie in ADR 0008).
+- Beide applications zitten in de **embedded outpost** (Applications → Outposts → Edit → Applications). Jellyfin niet: dat gebruikt OIDC en praat zelf met Authentik.
+- Token validity: admin-provider **`hours=1`**, kaart-provider `hours=24` (standaard). Na de step-up zet de outpost een eigen cookie voor `admin.pixelpeak.test`; zolang die geldig is, komt er geen nieuwe TOTP-vraag. Korter = een gestolen cookie werkt minder lang (ADR 0008, review #100).
+- De applications, providers en policies van stap 40 zijn in de UI gemaakt en staan (nog) niet als code in Git. Na de tests van stap 42 exporteren we ze als blueprint, zoals `pp-enrollment.yaml`, nadat we de export op secrets hebben nagekeken (p10).
+
+### Step-up flow `pp-admin-step-up`
+
+Staat als code in `media01/authentik/blueprints/pp-admin-step-up.yaml` (hergebruikt uit Ch10). De worker past het bestand zelf toe (blueprint-instance *PixelPeak - Admin step-up authorization flow*, pad `custom/pp-admin-step-up.yaml`); wijzigen dus alleen via Git.
+
+| Instelling | Waarde | Waarom |
+|---|---|---|
+| Designation | authorization | draait wanneer een user toegang vraagt tot een application, niet bij de gewone login |
+| Authentication | `require_authenticated` | alleen wie al ingelogd is |
+| Stage | `pp-admin-totp-validation` (Authenticator Validation), order 10 | de enige stage |
+| Device classes | `totp` | alleen een TOTP-code, geen statische codes |
+| Not configured action | `deny` | wie geen TOTP-toestel heeft, komt er niet in (geen setup tijdens de flow) |
+| Last auth threshold | `seconds=0` | een eerdere TOTP-code (bv. bij de login) telt niet: elke autorisatie vraagt een nieuwe code |
+
+### Hoe controleren
+
+- Customization → Blueprints: de instance staat op *Successful*.
+- Applications → Outposts: de embedded outpost toont beide providers en *Last seen* is groen.
+- Controle vanaf edge01: `curl -s -o /dev/null -w "%{http_code}\n" http://10.20.27.152:9000/outpost.goauthentik.io/ping` geeft `204`.
 
 ## `akadmin` (break-glass)
 
