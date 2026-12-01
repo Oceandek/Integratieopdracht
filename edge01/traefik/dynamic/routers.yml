@@ -1,6 +1,6 @@
 # Traefik dynamic config: routers en services (p6.5).
 # Elke router luistert op beide entrypoints (lab en tailnet): dezelfde webroutes lokaal en via Tailscale.
-# Backends op media01 (10.20.27.152) en de kaart op game01 (10.20.27.153); alleen edge01 bereikt die poorten (nftables, F03/F04, F06).
+# Backends op media01 (10.20.27.152) en de kaart op game01 (10.20.27.153); alleen edge01 bereikt die poorten (nftables: F03 en F05 laten edge01 toe, F04 en F06 weigeren de rest).
 # admin en map staan achter forward auth (stap 41). Het outpostpad heeft een eigen router met prioriteit 100 en GEEN
 # forward auth: anders moet je ingelogd zijn om in te loggen (redirectlus).
 
@@ -56,10 +56,11 @@ http:
         servers: [{ url: "http://10.20.27.152:8096" }]
     authentik-outpost:
       loadBalancer:
-        servers: [{ url: "http://10.20.27.152:9000/outpost.goauthentik.io" }]
+        servers: [{ url: "http://10.20.27.152:9000" }]   # geen pad: Traefik negeert een pad in een server-URL;
+                                                          # het request-pad begint zelf al met /outpost.goauthentik.io/
     adminapp:
       loadBalancer:
         servers: [{ url: "http://10.20.27.152:8080" }]
-    worldmap:                                  # kaart op game01 (stap 34); F06 laat alleen edge01 toe
+    worldmap:                                  # kaart op game01 (stap 34); F05 laat edge01 toe, F06 weigert de rest
       loadBalancer:
         servers: [{ url: "http://10.20.27.153:8082" }]

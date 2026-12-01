@@ -29,7 +29,7 @@ Elke router luistert op `lab` en `tailnet`: lokaal en via Tailscale zijn de webr
 | `join.pixelpeak.test` | `join` | `http://10.20.27.152:8081` (nginx, media01) | `security-headers` | geen, bewust publiek (p6.7) |
 | `auth.pixelpeak.test` | `authentik` | `http://10.20.27.152:9000` (Authentik, media01) | `security-headers` | flows van Authentik zelf |
 | `jellyfin.pixelpeak.test` | `jellyfin` | `http://10.20.27.152:8096` (Jellyfin, media01) | `security-headers-jellyfin` | OIDC via Authentik (stap 37) |
-| `admin.pixelpeak.test` + `map.pixelpeak.test`, pad `/outpost.goauthentik.io/` | `protected-outpost` (prioriteit 100) | `http://10.20.27.152:9000/outpost.goauthentik.io` (embedded outpost, media01) | geen | geen: dit pad **is** de login (start, callback) |
+| `admin.pixelpeak.test` + `map.pixelpeak.test`, pad `/outpost.goauthentik.io/` | `protected-outpost` (prioriteit 100) | `http://10.20.27.152:9000` (embedded outpost, media01; het pad `/outpost.goauthentik.io/` komt uit het request, Traefik voegt niets toe) | geen | geen: dit pad **is** de login (start, callback) |
 | `admin.pixelpeak.test` | `admin` | `http://10.20.27.152:8080` (adminapp, media01) | `strip-identity-headers`, `authentik-forward`, `security-headers` | forward auth via Authentik (stap 41) |
 | `map.pixelpeak.test` | `map` | `http://10.20.27.153:8082` (wereldkaart, game01) | `strip-identity-headers`, `authentik-forward`, `security-headers` | forward auth via Authentik (stap 41) |
 
