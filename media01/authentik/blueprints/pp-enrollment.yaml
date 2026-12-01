@@ -1,0 +1,256 @@
+# Enrollment-flow met uitnodiging (stap 36, issue #87, p6.6)
+# Export uit Authentik 2026.8.5 (Flows -> invitation-enrollment-flow-internal -> Export), 30/11/2026.
+# Basis: example/flows-invitation-enrollment.yaml, daarna aangepast in de UI:
+#   - titel "PixelPeak playtest-registratie"
+#   - invitation stage: continue_flow_without_invitation false (zonder uitnodiging geen registratie)
+#   - user write stage: nieuwe users in pp-pending-players (stond leeg in het voorbeeld)
+#   - prompts: alleen username, wachtwoord (2x), naam en e-mail (dataminimalisatie)
+# Eigen wijziging na de export: de groep met !Find op naam i.p.v. een pk,
+# zodat het bestand ook op een nieuwe installatie werkt.
+# Geen secrets: alleen veldnamen. Uitnodigingen zelf staan hier NIET in (p10).
+# Let op: deze map is in server en worker gemount (/blueprints/custom), de worker past dit bestand toe.
+context: {}
+entries:
+- attrs:
+    authentication: require_unauthenticated
+    background: ''
+    compatibility_mode: false
+    denied_action: message_continue
+    designation: enrollment
+    layout: stacked
+    name: Invitation Enrollment Flow (Internal Users)
+    policy_engine_mode: any
+    title: PixelPeak playtest-registratie
+  conditions: []
+  identifiers:
+    pk: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+    slug: invitation-enrollment-flow-internal
+  model: authentik_flows.flow
+  permissions: []
+  state: present
+- attrs:
+    field_key: username
+    initial_value: ''
+    initial_value_expression: false
+    label: Username
+    name: invitation-enrollment-field-username
+    order: 0
+    placeholder: Username
+    placeholder_expression: false
+    required: true
+    sub_text: ''
+    type: username
+  conditions: []
+  identifiers:
+    pk: 226d1db3-9331-4cd0-8273-f8b1bd1952c8
+  model: authentik_stages_prompt.prompt
+  permissions: []
+  state: present
+- attrs:
+    field_key: password
+    initial_value: ''
+    initial_value_expression: false
+    label: Password
+    name: invitation-enrollment-field-password
+    order: 1
+    placeholder: Password
+    placeholder_expression: false
+    required: true
+    sub_text: ''
+    type: password
+  conditions: []
+  identifiers:
+    pk: c05dfad0-f5b7-49fe-937a-47fc8eafa305
+  model: authentik_stages_prompt.prompt
+  permissions: []
+  state: present
+- attrs:
+    field_key: password_repeat
+    initial_value: ''
+    initial_value_expression: false
+    label: Password (repeat)
+    name: invitation-enrollment-field-password-repeat
+    order: 2
+    placeholder: Password (repeat)
+    placeholder_expression: false
+    required: true
+    sub_text: ''
+    type: password
+  conditions: []
+  identifiers:
+    pk: e7c2d947-bbea-4f43-997a-4aa687e3b2fe
+  model: authentik_stages_prompt.prompt
+  permissions: []
+  state: present
+- attrs:
+    field_key: name
+    initial_value: ''
+    initial_value_expression: false
+    label: Name
+    name: invitation-enrollment-field-name
+    order: 0
+    placeholder: Name
+    placeholder_expression: false
+    required: true
+    sub_text: ''
+    type: text
+  conditions: []
+  identifiers:
+    pk: 20ef77ce-f3f6-41a5-b8ca-45adef277b46
+  model: authentik_stages_prompt.prompt
+  permissions: []
+  state: present
+- attrs:
+    field_key: email
+    initial_value: ''
+    initial_value_expression: false
+    label: Email
+    name: invitation-enrollment-field-email
+    order: 1
+    placeholder: Email
+    placeholder_expression: false
+    required: true
+    sub_text: ''
+    type: email
+  conditions: []
+  identifiers:
+    pk: 86a92ba1-45ab-4afd-964c-83670a60ec1b
+  model: authentik_stages_prompt.prompt
+  permissions: []
+  state: present
+- attrs:
+    create_users_as_inactive: false
+    create_users_group: !Find [authentik_core.group, [name, pp-pending-players]]
+    user_creation_mode: always_create
+    user_path_template: users/internal
+    user_type: internal
+  conditions: []
+  identifiers:
+    name: invitation-enrollment-user-write-internal
+    pk: 3aa611cc-d6a1-47e9-84ff-f9e35264c276
+  model: authentik_stages_user_write.userwritestage
+  permissions: []
+  state: present
+- attrs:
+    geoip_binding: no_binding
+    network_binding: no_binding
+    remember_device: days=30
+    remember_me_offset: seconds=0
+    session_duration: seconds=0
+    terminate_other_sessions: false
+  conditions: []
+  identifiers:
+    name: invitation-enrollment-user-login
+    pk: e33b6cc5-d96c-414d-b388-724a055b39f6
+  model: authentik_stages_user_login.userloginstage
+  permissions: []
+  state: present
+- attrs:
+    continue_flow_without_invitation: false
+  conditions: []
+  identifiers:
+    name: invitation-enrollment-invitation-internal
+    pk: 462699ed-a5c9-4751-b442-559bec6cb480
+  model: authentik_stages_invitation.invitationstage
+  permissions: []
+  state: present
+- attrs:
+    fields:
+    - 20ef77ce-f3f6-41a5-b8ca-45adef277b46
+    - 86a92ba1-45ab-4afd-964c-83670a60ec1b
+    validation_policies: []
+  conditions: []
+  identifiers:
+    name: invitation-enrollment-prompt-details
+    pk: e1b79544-01cf-419f-af84-cf4878f9e150
+  model: authentik_stages_prompt.promptstage
+  permissions: []
+  state: present
+- attrs:
+    fields:
+    - 226d1db3-9331-4cd0-8273-f8b1bd1952c8
+    - c05dfad0-f5b7-49fe-937a-47fc8eafa305
+    - e7c2d947-bbea-4f43-997a-4aa687e3b2fe
+    validation_policies: []
+  conditions: []
+  identifiers:
+    name: invitation-enrollment-prompt-credentials
+    pk: 7023ed11-1e67-4ba2-b4fc-403f7df4381c
+  model: authentik_stages_prompt.promptstage
+  permissions: []
+  state: present
+- attrs:
+    evaluate_on_plan: true
+    invalid_response_action: retry
+    policy_engine_mode: any
+    re_evaluate_policies: true
+  conditions: []
+  identifiers:
+    order: 5
+    pk: 848cdb8f-14db-4cdf-85d3-db3260e2be96
+    stage: 462699ed-a5c9-4751-b442-559bec6cb480
+    target: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+  model: authentik_flows.flowstagebinding
+  permissions: []
+  state: present
+- attrs:
+    evaluate_on_plan: false
+    invalid_response_action: retry
+    policy_engine_mode: any
+    re_evaluate_policies: true
+  conditions: []
+  identifiers:
+    order: 10
+    pk: 38fed8d0-dd7d-4ba3-8a15-fba8b4e9dd05
+    stage: 7023ed11-1e67-4ba2-b4fc-403f7df4381c
+    target: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+  model: authentik_flows.flowstagebinding
+  permissions: []
+  state: present
+- attrs:
+    evaluate_on_plan: false
+    invalid_response_action: retry
+    policy_engine_mode: any
+    re_evaluate_policies: true
+  conditions: []
+  identifiers:
+    order: 15
+    pk: c2c0830d-6f7f-44c8-84ed-1d49f1aec91a
+    stage: e1b79544-01cf-419f-af84-cf4878f9e150
+    target: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+  model: authentik_flows.flowstagebinding
+  permissions: []
+  state: present
+- attrs:
+    evaluate_on_plan: false
+    invalid_response_action: retry
+    policy_engine_mode: any
+    re_evaluate_policies: true
+  conditions: []
+  identifiers:
+    order: 20
+    pk: d7bc803b-49ad-4044-aa33-e8ae4a2f520a
+    stage: 3aa611cc-d6a1-47e9-84ff-f9e35264c276
+    target: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+  model: authentik_flows.flowstagebinding
+  permissions: []
+  state: present
+- attrs:
+    evaluate_on_plan: false
+    invalid_response_action: retry
+    policy_engine_mode: any
+    re_evaluate_policies: true
+  conditions: []
+  identifiers:
+    order: 100
+    pk: ef6ffe2a-b730-4c1e-8350-3dcbc14bd35e
+    stage: e33b6cc5-d96c-414d-b388-724a055b39f6
+    target: 0d8710ed-c671-4c3e-acad-8f7ea0a6fbd4
+  model: authentik_flows.flowstagebinding
+  permissions: []
+  state: present
+metadata:
+  labels:
+    blueprints.goauthentik.io/generated: 'true'
+  name: authentik Export - 2026-11-30 19:48:40.913458+00:00
+version: 1
