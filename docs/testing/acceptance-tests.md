@@ -370,7 +370,8 @@ game01$ sudo docker compose exec minecraft cat /data/whitelist.json      (na elk
 Bron `10.21.2.100` = NetBird, dus het labpad (F07): daar beslist alleen de whitelist. Via Tailscale kwam S2 niet eens tot bij de server. Screenshot van de client: [evidence/IAM-05-mc-not-whitelisted.png](evidence/IAM-05-mc-not-whitelisted.png).
 
 **Events** (`s1-admin`, zoekterm `s2-admin`): 21:32:33 `Model updated` groep `pp-playtesters` (`t-pending` eruit) en 21:32:57 `Model updated` user `t-pending` (deactivatie), telkens met `s2-admin` als actor. Daarvoor drie keer `Failed login` van `s2-admin` (21:31:12-21:31:35) vanaf de laptop van S2, gevolgd door `Login` om 21:31:42.
-, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
+
+### PRX-02, PRX-03, WEB-02 (27/11 en 29/11/2026, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
 
 Voortest van stap 45; tijden in CET (laptop en T-LAB) en UTC (VM's). Het Tailscale-deel op 29/11, met Traefik via Tailscale als positieve controle: op 27/11 stond Tailscale nog niet op de nieuwe laptop, dus die `False`-regels bewezen niets en tellen niet mee.
 
