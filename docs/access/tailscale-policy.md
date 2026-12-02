@@ -180,6 +180,47 @@ UNCONN 0 0      [::]:41641      [::]:*   users:(("tailscaled",pid=657,fd=19))
 
 Gevolg voor het ontwerp: omdat de coördinatieserver de identiteit ziet, werkt elk lid met een eigen GitHub-account en niet met een gedeelde login (p6.4).
 
-## Offboarding en opkuis na de opdracht
+## Goedkeuring en offboarding van een playtester
 
-_In te vullen in stap 43._
+Authentik-groepen geven **nooit** Minecraft-toegang. Voor Minecraft zijn er twee aparte sloten, allebei bij S1: de Tailscale-policy (`group:minecraft`, R-TS-02) en de whitelist op game01. De rest van de levenscyclus (Authentik) doet S2, zie `enrollment-lifecycle.md`.
+
+### Goedkeuring (pending → goedgekeurd), S1
+
+Voorwaarde: S2 heeft de kandidaat in Authentik goedgekeurd (`pp-playtesters`), en de kandidaat heeft een eigen Tailscale-login in onze tailnet (via lidmaatschap van de GitHub-organisatie `pixelpeak-groep6`, zie *Beheer*).
+
+| # | Wat | Waar en hoe |
+|---|---|---|
+| 1 | login in `group:minecraft` | admin console → *Access controls*: de login toevoegen aan `group:minecraft`; in het `tests`-blok `tag:game:25565` bij die login van `deny` naar `accept` zetten. *Save*: Tailscale voert de tests uit en weigert de policy als ze niet kloppen |
+| 2 | Minecraft-naam op de whitelist | op game01, zie `game01/minecraft/README.md` (*Whitelist aanpassen*) |
+| 3 | change-log | beide wijzigingen, met tijd en wie |
+
+**Controle:** vanaf het toestel van de speler `Test-NetConnection <GAME_TS> -Port 25565` → `True`, en joinen lukt. In de admin console staat de policywijziging onder *Logs → Configuration*.
+
+### Offboarding (goedgekeurd → gedeactiveerd), S1
+
+| # | Wat | Waar en hoe |
+|---|---|---|
+| 1 | login uit `group:minecraft` | *Access controls*: de login uit `group:minecraft` halen en in het `tests`-blok `tag:game:25565` naar `deny` verplaatsen (anders weigert Tailscale de *Save*) |
+| 2 | naam van de whitelist | op game01, zie `game01/minecraft/README.md`. Door `ENFORCE_WHITELIST` wordt wie nog speelt meteen buitengezet |
+| 3 | (bij definitief vertrek) uit de tailnet | lidmaatschap van de GitHub-organisatie intrekken, daarna in de admin console *Users* → de gebruiker → *Remove*; de toestellen van die gebruiker verdwijnen mee |
+| 4 | change-log | alle wijzigingen, met tijd en wie |
+
+**Controle:** `Test-NetConnection <GAME_TS> -Port 25565` → `False`, en Minecraft meldt "You are not white-listed on this server!". Wat **niet** verandert: R-TS-01 blijft gelden zolang de login in de tailnet zit, dus DNS en Traefik op edge01 blijven bereikbaar. Dat is geen lek: Authentik weigert daarna elke dienst (S2 deactiveert de user en trekt de sessies in).
+
+Waarom twee sloten: de whitelist alleen is niet genoeg, want dan bereikt iedereen in de tailnet de poort nog en kan een fout in de server misbruikt worden zonder op de lijst te staan. De policy alleen ook niet, want lokale spelers in het lab (F07) passeren Tailscale niet; voor hen is de whitelist het enige slot. Samen zijn ze defense in depth.
+
+## Opkuis na de opdracht
+
+Na de verdediging en de puntenbekendmaking (stap 53) ruimen we alles op wat voor dit project is aangemaakt (p6.4). In stap 53 noteren we hier alleen nog de datum per regel.
+
+| Wat | Hoe | Wie | Gedaan op |
+|---|---|---|---|
+| de 3 VM-nodes (edge01, media01, game01) | op elke VM `sudo tailscale logout`, daarna in de admin console *Machines* → *Remove* | S1 | |
+| de testtoestellen (laptop S1, pc thuis S1, laptop S2) | op het toestel *Log out*, daarna *Machines* → *Remove* | S1 (eigen toestellen), S2 (eigen laptop) | |
+| de *Admin*-rol en het lidmaatschap van `group:minecraft` van S2 | *Users* → S2 → rol terug naar *Member*; login uit `group:minecraft` en uit het `tests`-blok | S1 | |
+| de tailnet en de GitHub-organisatie `pixelpeak-groep6` | tailnet verwijderen (*Settings* → *General*), daarna de organisatie op GitHub | S1 | |
+| de Authentik-testusers (`t-media`, `t-player`, `t-pending`, `t-map`, `t-it`) en de TOTP-toestellen | *Directory* → *Users* → verwijderen (vervalt ook met de VM's) | S2 | |
+| de deploy keys | GitHub → repo → *Settings* → *Deploy keys*: `deploy-edge01`, `deploy-media01`, `deploy-game01` verwijderen | S1 | |
+| de VM's en het template | op de Proxmox-host `qm stop` en `qm destroy` voor 101, 102, 103 en het template 9000, na akkoord van de docent | S1 | |
+
+De repo zelf blijft bestaan: dat is het dossier.
