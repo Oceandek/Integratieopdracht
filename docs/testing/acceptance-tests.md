@@ -331,7 +331,32 @@ edge01$ sudo docker compose -f /opt/pixelpeak/edge01/compose.yml logs --no-log-p
 - **IAM-02 na login:** ModHeader-regel `set X-Authentik-Username` = `hacker` alleen voor `http://admin.pixelpeak.test`, schakelaar aan, F5. De adminapp toont toch `t-it`: Traefik verwijdert de header (`strip-identity-headers`) en de outpost zet de echte waarde. Op de screenshot is de waarde in het ModHeader-venster afgekapt (`set X-Authentik-Usern...`).
 - **Events** (`s2-admin`, 17:10): `authorize_application` voor `t-it` (16:39, 16:45) en `t-map` (`PixelPeak Map`, 17:00-17:03), `policy_execution` *false* voor `t-media` (± 16:43), `model_updated` voor `t-map` in en uit `pp-it-admins`.
 
-### PRX-02, PRX-03, WEB-02 (27/11 en 29/11/2026, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
+### IAM-05 en IAM-06, deel Minecraft (02/12/2026, Ocean op game01, Nicolas op `T-PT`)
+
+S2 speelt de kandidaat met de eigen Tailscale-login en Minecraft-naam (`t-pending` heeft geen van beide). Beide sloten zijn apart getest: Tailscale (`group:minecraft`) en de whitelist.
+
+| Moment | Tailscale (`T-PT`, NetBird uit) | Whitelist (labadres, NetBird aan) |
+|---|---|---|
+| pending (na 17:31) | `Test-NetConnection 100.102.206.95 -Port 25565` → `False`; game01 staat niet meer als peer in `tailscale status` | join → "You are not white-listed on this server!" (21:10) |
+| goedgekeurd (na 21:18) | `True` (21:25), join lukt | - |
+| gedeactiveerd (na 21:31) | geen peer meer (21:42) | join → "You are not white-listed on this server!" (21:49) |
+
+```text
+game01$ sudo docker compose logs -f --since 1m minecraft | grep -i -E "white|lost connection|TacticalNuke"     (tijden in UTC)
+[20:10:35] [User Authenticator #1/INFO]: UUID of player TacticalNuke_DJ is 3c2246c1-6703-4631-a878-625439430df3
+[20:10:35] [Server thread/INFO]: Disconnecting TacticalNuke_DJ (/10.21.2.100:56153): You are not white-listed on this server!
+[20:10:36] [Server thread/INFO]: TacticalNuke_DJ (/10.21.2.100:56153) lost connection: You are not white-listed on this server!
+game01$ sudo docker compose exec minecraft cat /data/whitelist.json      (na elke wissel, na 30 s)
+17:31  [{"name":"FastmOcean",...}]
+21:18  [{"name":"FastmOcean",...},{"name":"TacticalNuke_DJ",...}]
+21:31  [{"name":"FastmOcean",...}]
+21:51  [{"name":"FastmOcean",...},{"name":"TacticalNuke_DJ",...}]
+```
+
+Bron `10.21.2.100` = NetBird, dus het labpad (F07): daar beslist alleen de whitelist. Via Tailscale kwam S2 niet eens tot bij de server. Screenshot van de client: [evidence/IAM-05-mc-not-whitelisted.png](evidence/IAM-05-mc-not-whitelisted.png).
+
+**Events** (`s1-admin`, zoekterm `s2-admin`): 21:32:33 `Model updated` groep `pp-playtesters` (`t-pending` eruit) en 21:32:57 `Model updated` user `t-pending` (deactivatie), telkens met `s2-admin` als actor. Daarvoor drie keer `Failed login` van `s2-admin` (21:31:12-21:31:35) vanaf de laptop van S2, gevolgd door `Login` om 21:31:42.
+, Ocean, `T-IT1`, `T-LAB`, edge01, media01)
 
 Voortest van stap 45; tijden in CET (laptop en T-LAB) en UTC (VM's). Het Tailscale-deel op 29/11, met Traefik via Tailscale als positieve controle: op 27/11 stond Tailscale nog niet op de nieuwe laptop, dus die `False`-regels bewezen niets en tellen niet mee.
 
