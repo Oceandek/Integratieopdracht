@@ -16,6 +16,17 @@ Rol: netwerk en infrastructuur (Proxmox, VM's, firewall, Tailscale, DNS, Minecra
 | 8 | Stap 34: wereldkaart met uNmINeD op game01, alles in `render.sh` (Minecraft stil tijdens kopie en render, systemd-limieten). Drie fouten opgelost (libicu, exitcode 255 van `--version`, crash in de JPEG-encoder: PNG). De eerste render was te klein om iets te herkennen: `--zoomin=4` en een PP in diamantblokken als markering (X -235, Z -217). Kaartcontainer `map` alleen op het labadres, `MAP-03` (deel backend). Vroeg al `PRX-02`, `PRX-03` en `WEB-02` getest (voortest stap 45); het Tailscale-deel opnieuw gedaan toen bleek dat Tailscale nog niet op mijn nieuwe laptop stond. Loggingafspraken aangevuld met de bewaartermijnen (Authentik 365 dagen, Tailscale 90 dagen) en TOTP op `s1-admin`. Weektags en releases `week-01` tot `week-07` gezet (p8). Taakverdeling met Nicolas herbekeken: ik neem stap 37 en 41 over. | issues #76, #79, #82; PR #81, #83 | 5,5 | PR #77 (stap 32, Traefik), #80 (bijdragenota S2) en #85 (stap 33, Jellyfin) gereviewd en approved |
 | 9 | Stap 37 (overgenomen van S2): Jellyfin via Authentik met OIDC, policy `pp-allow-media-users` met execution logging; twee fouten opgelost (HTTPS-discovery in de plugin, `X-Frame-Options: DENY` brak de login: aparte middleware met `SAMEORIGIN` voor Jellyfin). Stap 48: incidentrapport over die login (9 punten van p6.12). Risico's R12-R14 toegevoegd. Schoollaptop klaar voor de verdediging (`T-IT1`): eigen SSH-sleutel op de 3 VM's, Tailscale-node, gratis Personal-plan na de proef. Stap 41 (overgenomen van S2): routes admin en map met forward auth. Afspraken over werkverdeling en reviewritme met Nicolas. | issues #88, #91, #93, #95, #97; PR's #90, #92, #94, #96 | 7 | PR #98 (stap 36, enrollment) gereviewd en approved, met opmerkingen over de chronologie van de change-log en de blueprint die de worker opnieuw toepast; PR #100 (stap 40, step-up) gereviewd en approved, met een vraag over de geldigheid (24 uur) van de outpostcookie voor de adminapp |
 
+## Kruistesten (werk van S2 dat ik testte)
+
+| Test | Wat ik testte | Resultaat |
+|---|---|---|
+| `WEB-01` (labzijde) | de uitnodigingspagina via Traefik vanaf de labzijde zonder VPN en zonder login (`T-LAB`, stap 32) | PASS |
+| `JEL-02` | Jellyfin-SSO als `t-player`: Authentik weigert, geen Jellyfin-account (stap 38) | PASS |
+| `IAM-02` (zonder login) | vervalste `X-Authentik-*`-headers naar de adminapp, ook met underscores; backend 8080 dicht (stap 42) | PASS |
+| `MAP-02` | de kaart als `t-player`, `t-media` en `t-pending`: login lukt, kaart geweigerd (stap 42) | PASS |
+| groepsgoedkeuring `t-pending` (stap 38) | bij de review van #108 gezien dat de test als `t-media` liep (geen gebruiker `t-pending` in Jellyfin); test opnieuw gedaan | eerst ongeldig, daarna PASS |
+| redirect URI Jellyfin (stap 38) | dubbele entry gevonden door S2; het duplicaat in mijn provider van stap 37 opgeruimd en SSO hertest | opgelost |
+
 ## Reflectie
 
 _In te vullen in week 11: wat ging goed, wat zou ik anders doen, wat moet in productie beter._
