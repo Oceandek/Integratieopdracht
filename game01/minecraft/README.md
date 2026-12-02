@@ -35,7 +35,16 @@ Minecraft Java Edition in Docker op `game01` (`10.20.27.153`), stap 27 (p6.11). 
 3. `sudo docker compose up -d`: de container start opnieuw en `whitelist.json` wordt gesynchroniseerd.
 4. Controle: `sudo docker compose exec minecraft cat /data/whitelist.json`.
 
-Bij offboarding haal je de naam weg op dezelfde manier, en verwijder je de speler ook uit `group:minecraft` in Tailscale.
+### Goedkeuring en offboarding (S1)
+
+De whitelist is één van de twee sloten voor Minecraft; het andere is `group:minecraft` in de Tailscale-policy. Bij een goedkeuring of offboarding pas je **altijd allebei** aan, en zet je beide in het change-log. De volledige procedure staat in `docs/access/tailscale-policy.md` (*Goedkeuring en offboarding van een playtester*).
+
+| | Whitelist (hier) | Tailscale | Controle |
+|---|---|---|---|
+| goedkeuring | naam toevoegen aan `MC_WHITELIST`, `sudo docker compose up -d` | login in `group:minecraft`, `tests` op `accept` | `Test-NetConnection <GAME_TS> -Port 25565` → `True`, joinen lukt |
+| offboarding | naam weg uit `MC_WHITELIST`, `sudo docker compose up -d` | login uit `group:minecraft`, `tests` op `deny` | `False`, en "You are not white-listed on this server!" |
+
+Na `up -d` altijd `sudo docker compose exec minecraft cat /data/whitelist.json` om te zien dat de lijst gevolgd is.
 
 ## Persistentie
 

@@ -112,6 +112,7 @@ Gemeten op 27/11/2026 (stap 29) zonder een pad af te dwingen: geen DERP-regio's 
 | 2 | edge01 (lab, achter de campus-NAT) → laptop S1 | edge01: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams`, home-DERP `fra`, geen peer relay | 4 pings `via DERP(ams)`, daarna `via x.x.x.x:41641` (direct) |
 | 3 | laptop S1 → edge01, meteen na meting 2 | idem 1 | `via x.x.x.x:41641` in 25 ms; `tailscale status`: `active; direct` (via DERP was het 42 ms) |
 | 4 | laptop S2 (`T-PT`, campus op eduroam, NetBird uit) → game01, tijdens `VPN-02` | laptop S2: `UDP: false`, geen publiek adres gevonden, `MappingVariesByDestIP` en PortMapping leeg, dichtste DERP `ams`; game01: home-DERP `ams` | heel de speelsessie `relay "ams"` (`tailscale status` op game01), nooit direct |
+| 5 | laptop S2 (`T-PT`, thuis, NetBird uit) → game01, tijdens een Minecraft-sessie (01/12/2026 ± 18:30) | niet opnieuw gemeten (geen `netcheck`) | `tailscale status` op game01: `active; direct x.x.x.x:23873`, dus geen relay; `ss -uanp` op game01: `tailscaled` luistert op UDP `41641` (`UNCONN`) |
 
 ```text
 laptop> tailscale ping edge01                  (meting 1)
@@ -144,6 +145,13 @@ T-PT> tailscale netcheck                (meting 4, eduroam, door S2)
         * Nearest DERP: Amsterdam
 game01$ tailscale status                (tijdens de join van S2)
 100.118.113.78  nicolaslaptop  <S2_LOGIN>          windows  active; relay "ams", tx 3000316 rx 1498516
+
+game01$ tailscale status                (meting 5, S2 thuis, tijdens Minecraft)
+100.118.113.78  nicolaslaptop  <S2_LOGIN>          windows  active; direct x.x.x.x:23873, tx 1448132 rx 105204
+game01$ sudo ss -unp | grep tailscaled          (geen uitvoer)
+game01$ sudo ss -uanp | grep tailscaled
+UNCONN 0 0   0.0.0.0:41641   0.0.0.0:*   users:(("tailscaled",pid=657,fd=20))
+UNCONN 0 0      [::]:41641      [::]:*   users:(("tailscaled",pid=657,fd=19))
 ```
 
 `tailscale ping game01` vanaf de laptop van S1 geeft `no such host`: S1 zit niet in `group:minecraft`, dus game01 staat niet in de netmap van S1. Dat is de policy die werkt (zelfde reden als `VPN-03`), geen fout. Het pad naar game01 is daarom gemeten bij S2, die wel in `group:minecraft` zit (meting 4).
@@ -155,6 +163,8 @@ game01$ tailscale status                (tijdens de join van S2)
 - **Waarom eerst DERP:** Tailscale start altijd via DERP en probeert ondertussen een direct pad (hole punching). Een DERP-pakket gaat naar de home-DERP van de **ontvanger**: naar edge01 via `fra`, naar de laptop via `ams`. Daarom zag de laptop `fra`, al ligt `ams` dichter.
 - **Waarom het direct pad pas na meting 2 kwam:** vanaf de laptop alleen lukte het niet. Toen edge01 zelf pingde, lukte het na 4 pings, en daarna bleef het pad ook vanaf de laptop direct. Hypothese: de campusfirewall laat geen ongevraagd inkomend UDP toe, maar wel antwoorden zodra edge01 eerst zelf UDP naar buiten stuurt. De metingen passen daarbij; bewijzen kunnen we het niet, want de campusfirewall is niet van ons (p14).
 - **Waarom eduroam altijd DERP geeft:** `UDP: false` betekent dat eduroam geen uitgaand UDP doorlaat. Zonder UDP geen STUN (daarom geen publiek adres en lege NAT-velden) en geen WireGuard over UDP, dus ook geen hole punching. Tailscale valt dan terug op DERP over HTTPS (TCP 443), naar de home-DERP van game01, `ams`. Minecraft werkte toch gewoon (`VPN-02` PASS).
+- **Meting 5: dezelfde laptop, ander netwerk.** Thuis ging `T-PT` wel direct naar game01, op eduroam nooit (meting 4). Het verschil zit dus in het netwerk (eduroam blokkeert UDP), niet in de laptop of in game01.
+- **Waarom `ss -unp` niets toonde:** zonder `-a` toont `ss` alleen verbonden sockets. `tailscaled` gebruikt één niet-verbonden UDP-socket (`UNCONN`) op poort 41641 voor alle peers, dus pas `ss -uanp` toont hem. Dat is de poort die nftables op game01 openzet (`udp dport 41641 accept`, stap 18).
 - **Poort 41641:** de campus-NAT behoudt de bronpoort 41641 van edge01. Onze nftables-regel `udp dport 41641 accept` op edge01 (stap 18) laat de directe pakketten binnen.
 - **Direct of DERP maakt voor de beveiliging geen verschil:** het verkeer is in beide gevallen end-to-end versleuteld met WireGuard. DERP is alleen trager (hier 42 ms tegen 25 ms).
 
@@ -170,6 +180,47 @@ game01$ tailscale status                (tijdens de join van S2)
 
 Gevolg voor het ontwerp: omdat de coördinatieserver de identiteit ziet, werkt elk lid met een eigen GitHub-account en niet met een gedeelde login (p6.4).
 
-## Offboarding en opkuis na de opdracht
+## Goedkeuring en offboarding van een playtester
 
-_In te vullen in stap 43._
+Authentik-groepen geven **nooit** Minecraft-toegang. Voor Minecraft zijn er twee aparte sloten, allebei bij S1: de Tailscale-policy (`group:minecraft`, R-TS-02) en de whitelist op game01. De rest van de levenscyclus (Authentik) doet S2, zie `enrollment-lifecycle.md`.
+
+### Goedkeuring (pending → goedgekeurd), S1
+
+Voorwaarde: S2 heeft de kandidaat in Authentik goedgekeurd (`pp-playtesters`), en de kandidaat heeft een eigen Tailscale-login in onze tailnet (via lidmaatschap van de GitHub-organisatie `pixelpeak-groep6`, zie *Beheer*).
+
+| # | Wat | Waar en hoe |
+|---|---|---|
+| 1 | login in `group:minecraft` | admin console → *Access controls*: de login toevoegen aan `group:minecraft`; in het `tests`-blok `tag:game:25565` bij die login van `deny` naar `accept` zetten. *Save*: Tailscale voert de tests uit en weigert de policy als ze niet kloppen |
+| 2 | Minecraft-naam op de whitelist | op game01, zie `game01/minecraft/README.md` (*Whitelist aanpassen*) |
+| 3 | change-log | beide wijzigingen, met tijd en wie |
+
+**Controle:** vanaf het toestel van de speler `Test-NetConnection <GAME_TS> -Port 25565` → `True`, en joinen lukt. In de admin console staat de policywijziging onder *Logs → Configuration*.
+
+### Offboarding (goedgekeurd → gedeactiveerd), S1
+
+| # | Wat | Waar en hoe |
+|---|---|---|
+| 1 | login uit `group:minecraft` | *Access controls*: de login uit `group:minecraft` halen en in het `tests`-blok `tag:game:25565` naar `deny` verplaatsen (anders weigert Tailscale de *Save*) |
+| 2 | naam van de whitelist | op game01, zie `game01/minecraft/README.md`. Door `ENFORCE_WHITELIST` wordt wie nog speelt meteen buitengezet |
+| 3 | (bij definitief vertrek) uit de tailnet | lidmaatschap van de GitHub-organisatie intrekken, daarna in de admin console *Users* → de gebruiker → *Remove*; de toestellen van die gebruiker verdwijnen mee |
+| 4 | change-log | alle wijzigingen, met tijd en wie |
+
+**Controle:** `Test-NetConnection <GAME_TS> -Port 25565` → `False`, en Minecraft meldt "You are not white-listed on this server!". Wat **niet** verandert: R-TS-01 blijft gelden zolang de login in de tailnet zit, dus DNS en Traefik op edge01 blijven bereikbaar. Dat is geen lek: Authentik weigert daarna elke dienst (S2 deactiveert de user en trekt de sessies in).
+
+Waarom twee sloten: de whitelist alleen is niet genoeg, want dan bereikt iedereen in de tailnet de poort nog en kan een fout in de server misbruikt worden zonder op de lijst te staan. De policy alleen ook niet, want lokale spelers in het lab (F07) passeren Tailscale niet; voor hen is de whitelist het enige slot. Samen zijn ze defense in depth.
+
+## Opkuis na de opdracht
+
+Na de verdediging en de puntenbekendmaking (stap 53) ruimen we alles op wat voor dit project is aangemaakt (p6.4). In stap 53 noteren we hier alleen nog de datum per regel.
+
+| Wat | Hoe | Wie | Gedaan op |
+|---|---|---|---|
+| de 3 VM-nodes (edge01, media01, game01) | op elke VM `sudo tailscale logout`, daarna in de admin console *Machines* → *Remove* | S1 | |
+| de testtoestellen (laptop S1, pc thuis S1, laptop S2) | op het toestel *Log out*, daarna *Machines* → *Remove* | S1 (eigen toestellen), S2 (eigen laptop) | |
+| de *Admin*-rol en het lidmaatschap van `group:minecraft` van S2 | *Users* → S2 → rol terug naar *Member*; login uit `group:minecraft` en uit het `tests`-blok | S1 | |
+| de tailnet en de GitHub-organisatie `pixelpeak-groep6` | tailnet verwijderen (*Settings* → *General*), daarna de organisatie op GitHub | S1 | |
+| de Authentik-testusers (`t-media`, `t-player`, `t-pending`, `t-map`, `t-it`) en de TOTP-toestellen | *Directory* → *Users* → verwijderen (vervalt ook met de VM's) | S2 | |
+| de deploy keys | GitHub → repo → *Settings* → *Deploy keys*: `deploy-edge01`, `deploy-media01`, `deploy-game01` verwijderen | S1 | |
+| de VM's en het template | op de Proxmox-host `qm stop` en `qm destroy` voor 101, 102, 103 en het template 9000, na akkoord van de docent | S1 | |
+
+De repo zelf blijft bestaan: dat is het dossier.
