@@ -431,6 +431,51 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" http://10.20.27.152:900
 - Directory → Groups: kolom *Superuser privileges* alleen `Yes` bij `pp-it-admins` en `authentik Admins`.
 - Events → Logs: `login`, `model_created` en `password_set` voor de acties hierboven; bron-IP `10.20.27.151` (edge01).
 
+## 12. Herstart en eindcontrole (stap 45)
+
+Een reproduceerbare herstart (p6.2): na een reboot moet alles vanzelf terugkomen, zonder handwerk.
+
+### Uitvoeren (Proxmox-shell)
+
+```bash
+for id in 101 102 103; do qm listsnapshot $id; done     # alleen 'current'
+for id in 101 102 103; do qm reboot $id; done
+sleep 150; qm list                                        # 3x running
+```
+
+### Controles (per VM, via SSH)
+
+```bash
+cd /opt/pixelpeak/$(hostname)
+sudo docker compose ps                       # alles Up, healthy waar een healthcheck bestaat
+sudo nft list table inet hostfw | head -2    # onze tabel staat er
+sudo ss -tulpn                               # edge01: coredns en docker-proxy (Traefik) op 10.20.27.151 en 100.126.61.51
+```
+
+Minecraft: joinen en het bouwwerk bij `-231 96 -220` nakijken (de wereld staat op het volume `mc-data`).
+
+### Resultaat (03/12/2026)
+
+Herstart 18:14:52-18:16:09. Om 18:22 draaiden alle 10 containers (healthy waar een healthcheck bestaat), stond `hostfw` op de 3 VM's, bonden CoreDNS en Traefik aan het lab- en het Tailscale-adres van edge01, en stond het bouwwerk er nog. Geen handmatige stap nodig. Details: `PVE-01` (03/12) in de testmatrix.
+
+### Poorttabel (eindtoestand, 03/12/2026)
+
+Uit `listeners/<vm>-eind.txt`, vergeleken met "voor" (stap 14) en de vorige "na" (stap 19 en 31). Elke luisterende poort, met wie erbij mag:
+
+| VM | Poort | Adres | Proces | Dienst | Wie mag erbij |
+|---|---|---|---|---|---|
+| alle | TCP 22 | `0.0.0.0`, `[::]` | `sshd` | beheer | alleen IT-bron-IP `10.21.2.100` (F11); verder dicht (F12) |
+| alle | UDP 41641 | `0.0.0.0`, `[::]` | `tailscaled` | WireGuard van Tailscale | Tailscale-peers (versleuteld) |
+| alle | TCP willekeurig | eigen Tailscale-adres | `tailscaled` | peerAPI van Tailscale | geweigerd door de input-chain |
+| alle | TCP/UDP 53 | `127.0.0.53`, `127.0.0.54` | `systemd-resolved` | lokale DNS-stub | alleen loopback |
+| edge01 | TCP/UDP 53 | `10.20.27.151`, `100.126.61.51` | `coredns` | DNS `pixelpeak.test` (stap 25) | lab en tailnet (F02) |
+| edge01 | TCP 80 | `10.20.27.151`, `100.126.61.51` | `docker-proxy` (Traefik) | enige webingang (stap 32) | lab (F01) en tailnet (F02) |
+| media01 | TCP 8080, 8081, 8096, 9000 | `10.20.27.152` | `docker-proxy` | adminapp, join, Jellyfin, Authentik | alleen edge01 (F03/F04) |
+| game01 | TCP 25565 | `0.0.0.0`, `[::]` | `docker-proxy` | Minecraft | lab (F07) en `group:minecraft` via Tailscale (F08) |
+| game01 | TCP 8082 | `10.20.27.153` | `docker-proxy` | wereldkaart | alleen edge01 (F05/F06) |
+
+Niet in de tabel, want ze luisteren niet: PostgreSQL 5432 (geen hostpoort, F15), RCON 25575 (uit, F10), LLMNR 5355 (uit sinds stap 14).
+
 ## Versietabel
 
 Elke image staat vast op een versie, nooit op `latest` (p6.2). Een nieuwe versie is een bewuste wijziging: hier aanpassen, in Compose aanpassen en hertesten.
