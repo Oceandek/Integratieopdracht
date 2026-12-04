@@ -30,4 +30,20 @@ Rol: netwerk en infrastructuur (Proxmox, VM's, firewall, Tailscale, DNS, Minecra
 
 ## Reflectie
 
-_In te vullen in week 11: wat ging goed, wat zou ik anders doen, wat moet in productie beter._
+**Wat ging goed**
+
+- De basis lag er vroeg: VM's, firewall, Tailscale en DNS waren klaar voor Nicolas ze nodig had. Daardoor kon ik later stap 37 en 41 van hem overnemen zonder dat mijn eigen deel bleef liggen.
+- Ik ontwierp eerst en bouwde daarna: de stromen in de toegangsregelmatrix en het `tests`-blok van de Tailscale-policy bestonden voor de regels actief werden. Bij elke negatieve test kan ik zeggen welke regel hem tegenhoudt.
+- Bij een fout werkte ik met een hypothese en een gerichte controle, niet met gissen: de SERVFAIL van CoreDNS (de pluginvolgorde) en de Jellyfin-login (de Console van de browser toonde `X-Frame-Options`).
+
+**Wat ik anders zou doen**
+
+- Aannames eerst meten. Dat de disks dun toegewezen zijn (stap 14) en dat we via NetBird allebei als `10.21.2.100` binnenkomen (stap 17) zag ik pas toen een test anders uitkwam.
+- Kleinere PR's maken. PR #110 had drie stappen en kreeg conflicten na #108; één stap per PR is sneller gereviewd.
+- Mijn testtoestellen vooraf klaarzetten: op mijn nieuwe laptop stond Tailscale nog niet, waardoor ik het Tailscale-deel van de voortest van `PRX-02`, `PRX-03` en `WEB-02` opnieuw moest doen.
+
+**Wat in productie beter moet**
+
+- TLS met een interne CA (ADR 0007, R10), zodat cookies en tokens niet onversleuteld over het LAN gaan.
+- SSH niet toelaten op een gedeeld bron-IP (R07), maar via een eigen beheernetwerk of bastion, met een bron-IP per beheerder.
+- Back-ups van de Minecraft-wereld en de Authentik-database, met een hersteltest, en monitoring met waarschuwingen voor disk en RAM op game01 (R03, R14).
