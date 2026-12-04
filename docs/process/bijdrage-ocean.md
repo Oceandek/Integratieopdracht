@@ -17,6 +17,33 @@ Rol: netwerk en infrastructuur (Proxmox, VM's, firewall, Tailscale, DNS, Minecra
 | 9 | Stap 37 (overgenomen van S2): Jellyfin via Authentik met OIDC, policy `pp-allow-media-users` met execution logging; twee fouten opgelost (HTTPS-discovery in de plugin, `X-Frame-Options: DENY` brak de login: aparte middleware met `SAMEORIGIN` voor Jellyfin). Stap 48: incidentrapport over die login (9 punten van p6.12). Risico's R12-R14 toegevoegd. Schoollaptop klaar voor de verdediging (`T-IT1`): eigen SSH-sleutel op de 3 VM's, Tailscale-node, gratis Personal-plan na de proef. Stap 41 (overgenomen van S2): routes admin en map met forward auth. Afspraken over werkverdeling en reviewritme met Nicolas. | issues #88, #91, #93, #95, #97; PR's #90, #92, #94, #96 | 7 | PR #98 (stap 36, enrollment) gereviewd en approved, met opmerkingen over de chronologie van de change-log en de blueprint die de worker opnieuw toepast; PR #100 (stap 40, step-up) gereviewd en approved, met een vraag over de geldigheid (24 uur) van de outpostcookie voor de adminapp |
 | 10 | Stap 38 (samen): kruistest `JEL-02` (`t-player` geweigerd door de policy, met de events). Stap 42 (samen): `MAP-03` via Traefik (vervalste headers zonder login: `302` naar de login), `IAM-02` zonder login, kruistest `MAP-02` (3 users geweigerd, `Passing: false` in de events); een dubbele redirect URI in de Jellyfin-provider gevonden en opgeruimd; de werkelijke resultaten in de identity-access-matrix. Stap 43 (samen): het Minecraft-deel van `IAM-05` en `IAM-06` (whitelist en `group:minecraft` bij goedkeuring, offboarding en herstel, de wissels gebundeld), de procedure voor goedkeuring, offboarding en opkuis in `tailscale-policy.md` en `game01/minecraft/README.md`. Stap 29: meting 5 (thuis direct naar game01, op eduroam via DERP). Alles in één PR (#110), met de conflicten na #108 opgelost; na de review van Nicolas een afgekapte kop hersteld. Tags en releases `week-08` en `week-09`. | issues #104, #105, #107; PR #110 | 7,5 | PR #103 (bijdragenota S2 week 9), #108 (stap 39, deactivatie en IdP-uitval), #113 (stap 44: uitgelegd waarom admin en kaart `500` geven bij een IdP-uitval en `404` bij een outpost-uitval) en #114 (bijdragenota S2 week 10, opmerking over de formulering bij `IAM-02`) gereviewd en approved |
 
+## Kruistesten (werk van S2 dat ik testte)
+
+| Test | Wat ik testte | Resultaat |
+|---|---|---|
+| `WEB-01` (labzijde) | de uitnodigingspagina via Traefik vanaf de labzijde zonder VPN en zonder login (`T-LAB`, stap 32) | PASS |
+| `JEL-02` | Jellyfin-SSO als `t-player`: Authentik weigert, geen Jellyfin-account (stap 38) | PASS |
+| `IAM-02` (zonder login) | vervalste `X-Authentik-*`-headers naar de adminapp, ook met underscores; backend 8080 dicht (stap 42) | PASS |
+| `MAP-02` | de kaart als `t-player`, `t-media` en `t-pending`: login lukt, kaart geweigerd (stap 42) | PASS |
+| groepsgoedkeuring `t-pending` (stap 38) | bij de review van #108 gezien dat de test als `t-media` liep (geen gebruiker `t-pending` in Jellyfin); test opnieuw gedaan | eerst ongeldig, daarna PASS |
+| redirect URI Jellyfin (stap 38) | dubbele entry gevonden door S2; het duplicaat in mijn provider van stap 37 opgeruimd en SSO hertest | opgelost |
+
 ## Reflectie
 
-_In te vullen in week 11: wat ging goed, wat zou ik anders doen, wat moet in productie beter._
+**Wat ging goed**
+
+- De basis lag er vroeg: VM's, firewall, Tailscale en DNS waren klaar voor Nicolas ze nodig had. Daardoor kon ik later stap 37 en 41 van hem overnemen zonder dat mijn eigen deel bleef liggen.
+- Ik ontwierp eerst en bouwde daarna: de stromen in de toegangsregelmatrix en het `tests`-blok van de Tailscale-policy bestonden voor de regels actief werden. Bij elke negatieve test kan ik zeggen welke regel hem tegenhoudt.
+- Bij een fout werkte ik met een hypothese en een gerichte controle, niet met gissen: de SERVFAIL van CoreDNS (de pluginvolgorde) en de Jellyfin-login (de Console van de browser toonde `X-Frame-Options`).
+
+**Wat ik anders zou doen**
+
+- Aannames eerst meten. Dat de disks dun toegewezen zijn (stap 14) en dat we via NetBird allebei als `10.21.2.100` binnenkomen (stap 17) zag ik pas toen een test anders uitkwam.
+- Kleinere PR's maken. PR #110 had drie stappen en kreeg conflicten na #108; één stap per PR is sneller gereviewd.
+- Mijn testtoestellen vooraf klaarzetten: op mijn nieuwe laptop stond Tailscale nog niet, waardoor ik het Tailscale-deel van de voortest van `PRX-02`, `PRX-03` en `WEB-02` opnieuw moest doen.
+
+**Wat in productie beter moet**
+
+- TLS met een interne CA (ADR 0007, R10), zodat cookies en tokens niet onversleuteld over het LAN gaan.
+- SSH niet toelaten op een gedeeld bron-IP (R07), maar via een eigen beheernetwerk of bastion, met een bron-IP per beheerder.
+- Back-ups van de Minecraft-wereld en de Authentik-database, met een hersteltest, en monitoring met waarschuwingen voor disk en RAM op game01 (R03, R14).

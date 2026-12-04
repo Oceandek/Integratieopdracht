@@ -17,21 +17,69 @@ Groepsblok: `10.20.27.150` - `10.20.27.159`, labnetwerk `10.20.0.0/16`.
 | Ocean Dekeyser (S1, `Oceandek`) | netwerk en infrastructuur (Proxmox, VM's, IP-plan, nftables), VPN (Tailscale-beheerder), DNS, Minecraft, wereldkaart | [bijdrage](docs/process/bijdrage-ocean.md) |
 | Nicolas Hongerloot (S2, `nicolashongerloot`) | platform en identity: Traefik, Authentik (uitnodigingen, groepen, OIDC, forward auth, TOTP), Jellyfin, adminapp, uitnodigingspagina; Tailscale-reservebeheerder (Admin) | [bijdrage](docs/process/bijdrage-nicolas.md) |
 
-## Waar vind je wat?
+## Leesroute
 
-| Wat | Waar |
+Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de toegang werken, dan hoe je het installeert en test, en tot slot hoe het tot stand kwam. De opdracht zelf staat in [`opdracht/`](opdracht/ch11-enterprise-integratieopdracht-student.md). Taken, fouten en beslissingen staan in GitHub Issues en op het projectbord.
+
+### 1. Architectuur
+
+| Bestand | Inhoud |
 |---|---|
-| De opdracht | [`opdracht/`](opdracht/ch11-enterprise-integratieopdracht-student.md) |
-| Taken, fouten en beslissingen | GitHub Issues en het projectbord |
-| Architectuur, resourcebudget, beslissingen (ADR) | [`docs/architecture/`](docs/architecture/) |
-| IP-plan, zones en toegangsregelmatrix | [`docs/network/`](docs/network/) |
-| Tailscale-policy, reverse proxy, identity-matrix, lifecycle | [`docs/access/`](docs/access/) |
-| Installatie-runbook, listeners, incidentrapport | [`docs/operations/`](docs/operations/) |
-| Acceptatietests en risicoregister | [`docs/testing/`](docs/testing/) |
-| Procesdossier en bijdrage per student | [`docs/process/`](docs/process/) |
-| Proxmox-inventaris | [`proxmox/`](proxmox/) |
-| Compose en config per VM | [`edge01/`](edge01/), [`media01/`](media01/), [`game01/`](game01/) |
-| Scripts (baseline, Docker) | [`scripts/`](scripts/) |
+| [Projectcharter](docs/architecture/project-charter.md) | doel, rollen, scope, planning, afspraken, Definition of Done |
+| [Architectuuroverzicht](docs/architecture/overview.md) | het schema, de trust boundaries en de vijf toegangspatronen |
+| [Resourcebudget](docs/architecture/resource-budget.md) | budget per VM en het gemeten verbruik |
+| [Beslissingen (ADR)](docs/architecture/decisions/) | [0001 template](docs/architecture/decisions/0001-cloud-init-template.md) · [0002 Docker](docs/architecture/decisions/0002-docker-zonder-docker-groep.md) · [0003 nftables](docs/architecture/decisions/0003-nftables-prerouting.md) · [0004 Tailscale](docs/architecture/decisions/0004-tailscale-zonder-subnetrouter.md) · [0005 DNS](docs/architecture/decisions/0005-split-horizon-dns.md) · [0006 accesslog](docs/architecture/decisions/0006-accesslog-zonder-pad.md) · [0007 geen TLS](docs/architecture/decisions/0007-geen-tls-in-minimum.md) · [0008 OIDC of forward auth](docs/architecture/decisions/0008-oidc-versus-forward-auth.md) |
+
+### 2. Proxmox en netwerk
+
+| Bestand | Inhoud |
+|---|---|
+| [Netwerkplan Proxmox](proxmox/network-plan.md) | de uitgangssituatie, `vmbr0` en wat niet gewijzigd mag worden |
+| [VM-inventaris](proxmox/vm-inventory.md) | VM's, resources, IP, NIC, OS |
+| [IP-plan](docs/network/ip-plan.md) | adressen, conflictcontrole, IT-toestellen, Tailscale-IP's |
+| [Zones en toegangsregelmatrix](docs/network/zones-access-matrix.md) | zones, de stromen F01-F18, managementpolicy, loggingafspraken |
+
+### 3. Toegang
+
+| Bestand | Inhoud |
+|---|---|
+| [Tailscale-policy](docs/access/tailscale-policy.md) | beheer, policy, Split DNS, padanalyse, zichtbaarheid, offboarding |
+| [Reverse proxy](docs/access/reverse-proxy.md) | Traefik: entrypoints, routes, middlewares, logging |
+| [Identity-access-matrix](docs/access/identity-access-matrix.md) | wie mag wat, en wie beslist |
+| [Enrollment en lifecycle](docs/access/enrollment-lifecycle.md) | van uitnodiging tot offboarding: toestanden, overgangen, events |
+
+### 4. Configuratie per VM (zonder secrets)
+
+| VM | Bestanden |
+|---|---|
+| `edge01` | [compose.yml](edge01/compose.yml) · [.env.example](edge01/.env.example) · [dns/](edge01/dns/) · [traefik/](edge01/traefik/) · [nftables.conf](edge01/nftables.conf) |
+| `media01` | [compose.yml](media01/compose.yml) · [.env.example](media01/.env.example) · [README](media01/README.md) · [authentik/README](media01/authentik/README.md) · [authentik/blueprints/](media01/authentik/blueprints/) · [adminapp/](media01/adminapp/) · [join-page/](media01/join-page/) · [nftables.conf](media01/nftables.conf) |
+| `game01` | [compose.yml](game01/compose.yml) · [.env.example](game01/.env.example) · [minecraft/README](game01/minecraft/README.md) · [world-map/README](game01/world-map/README.md) · [nftables.conf](game01/nftables.conf) |
+| alle VM's | [scripts/](scripts/): `vm-baseline.sh`, `install-docker.sh`, `pp-clone.sh`, `pp-deploy.sh`, `pre-commit` · [.env.example](.env.example) · [.gitignore](.gitignore) · [.gitattributes](.gitattributes) |
+
+### 5. Operations
+
+| Bestand | Inhoud |
+|---|---|
+| [Installatie-runbook](docs/operations/installation-runbook.md) | de installatie per laag, reproduceerbaar |
+| [Change-log](docs/operations/change-log.md) | elke wijziging en elk probleem (p6.12) |
+| [Listeners](docs/operations/listeners/) | `ss -tulpn` voor en na, per VM |
+| [Incidentrapport](docs/operations/incident-report.md) | één incident in 9 punten |
+
+### 6. Tests
+
+| Bestand | Inhoud |
+|---|---|
+| [Acceptatietests](docs/testing/acceptance-tests.md) | de 28 tests met testtoestellen, identiteiten, resultaat en bewijs |
+| [Bewijs](docs/testing/evidence/) | de screenshots bij de tests |
+| [Risicoregister](docs/testing/risk-register.md) | risico's, maatregelen en restrisico's |
+
+### 7. Proces
+
+| Bestand | Inhoud |
+|---|---|
+| [Procesdossier](docs/process/procesdossier.md) | per laag de chronologie, keuzes, problemen, controles, bronnen, reflectie en de slotvraag |
+| [Bijdrage Ocean](docs/process/bijdrage-ocean.md) · [Bijdrage Nicolas](docs/process/bijdrage-nicolas.md) | bijdrage per week en reflectie per student |
 
 ## Werkafspraken
 
@@ -44,4 +92,11 @@ Groepsblok: `10.20.27.150` - `10.20.27.159`, labnetwerk `10.20.0.0/16`.
 
 > Waarom hebben de publieke uitnodigingspagina, Jellyfin, de groepsgebonden wereldkaart en Minecraft verschillende beveiligingslagen nodig, en hoe voorkomen jullie dat registratie, VPN-toegang, een reverse proxy of een geslaagde login onbedoeld te veel vertrouwen geeft?
 
-_Antwoord volgt in week 11._
+Elke laag beantwoordt een andere vraag: **kan je verbinden?** (Tailscale en nftables), **wie ben je?** (de Authentik-login), **mag je dit?** (groepen en policies) en **mag je in deze app?** (de Jellyfin-rol, de Minecraft-whitelist).
+
+- De **uitnodigingspagina** is publiek en zonder login, want een kandidaat heeft nog geen account. Ze bevat geen geheimen en geeft geen rechten; de backend aanvaardt alleen Traefik.
+- **Jellyfin** heeft lab of VPN, Traefik, OIDC en de groep `pp-media-users` nodig: netwerktoegang alleen is geen toestemming.
+- De **wereldkaart** heeft zelf geen login, dus Traefik vraagt Authentik via forward auth, en alleen `pp-map-viewers` ziet ze.
+- **Minecraft** is geen HTTP: de controle zit in de Tailscale-policy (`group:minecraft`) en in de whitelist van de server.
+
+Zo geeft registratie alleen `pending`, VPN alleen DNS en Traefik, Traefik zelf niets, en een login zonder de juiste groep niets. Het volledige antwoord staat aan het einde van het [procesdossier](docs/process/procesdossier.md#slotvraag-p15).
