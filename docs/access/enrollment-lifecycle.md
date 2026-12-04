@@ -1,6 +1,6 @@
 # Enrollment en lifecycle van accounts
 
-Hoe een nieuwe playtester een account krijgt, en wat dat account dan mag (p6.6). Versie 1 (stap 36, 30/11/2026): alleen de registratie met een uitnodiging. Goedkeuring, deactivatie en offboarding volgen in stap 38, 39 en 43.
+Hoe een nieuwe playtester een account krijgt, en wat dat account dan mag (p6.6). Versie 2 (stap 43, 02/12/2026): de volledige levenscyclus uitgenodigd → pending → goedgekeurd → gedeactiveerd, met de echte events uit de tests. Versie 1 (stap 36, 30/11/2026) beschreef alleen de registratie.
 
 Geen uitnodigingslinks, tokens of wachtwoorden in dit document of in Git (p10).
 
@@ -15,6 +15,7 @@ IT maakt een uitnodiging (persoonlijk, single use, max. 1 uur)
   -> user write: nieuw account, Internal, groep pp-pending-players
   -> user login: meteen ingelogd, maar geen enkele applicatie zichtbaar
   -> IT keurt goed door een groep toe te voegen (stap 38/43)
+  -> offboarding: groepen weg, deactiveren, sessies weg, Jellyfin-devices weg; S1: Tailscale-groep en whitelist (stap 43)
 ```
 
 ## De flow
@@ -76,7 +77,33 @@ Een verlopen uitnodiging blijft in de lijst staan (ze wordt wel geweigerd): na d
 
 Details in `docs/testing/acceptance-tests.md`.
 
-## Volgt nog
+## Levenscyclus (getest op 02/12/2026, `IAM-05`, `IAM-06`)
 
-- Goedkeuring: een groep toevoegen (bv. `pp-playtesters` of `pp-media-users`) en `model_updated` in de Events (stap 38, mijlpaal week 9).
-- Deactivatie en offboarding met een nieuwe en een bestaande sessie (stap 39 en 43, `IAM-06`).
+Authentik-groepen geven nooit toegang tot Minecraft. Dat zijn twee aparte sloten die S1 beheert: de Tailscale-groep `group:minecraft` en de whitelist van de server.
+
+| Overgang | Wie | Actie | Event (Authentik) | Toegang vóór → na |
+|---|---|---|---|---|
+| → uitgenodigd | IT | uitnodiging maken (single use, max. 1 uur) | `Model created` (invitation; verwacht, niet apart nagekeken) | niets → alleen de enrollment-flow met het token |
+| uitgenodigd → pending | kandidaat | registreert met een geldige uitnodiging | 30/11 21:05:21 `Invitation used`, 21:06:27 `Model created` (user), 21:06:29 `Login` | niets → inloggen bij Authentik, maar geen enkele applicatie |
+| pending → goedgekeurd | IT: S2 in Authentik, S1 Tailscale + whitelist | `t-pending` in `pp-playtesters` (21:15), uit `pp-pending-players` (21:17); S2 in `group:minecraft` (21:16), naam op de whitelist (21:18) | `Model updated` (groep; exacte seconden niet genoteerd); Tailscale-auditlog; `whitelist.json` (21:18) | geen diensten → alleen Minecraft. Jellyfin, kaart en admin blijven geweigerd (21:28) |
+| goedgekeurd → gedeactiveerd | IT: S2 + S1 | groepen weg, *Deactivate*, sessies weg, Jellyfin-devices weg; Tailscale-groep (21:30) en whitelist (21:31) weg | 21:32:33 `Model updated` (groep `pp-playtesters`), 21:32:57 `Model updated` (user `t-pending`), actor `s2-admin` | Minecraft → niets: login "Ongeldig wachtwoord", geen Tailscale-pad, "not white-listed" |
+
+Een goedkeuring voor Jellyfin is dezelfde handeling met `pp-media-users` (stap 38: 20:40 erin, 20:45 SSO als `t-pending`, 20:46 eruit).
+
+## Offboarding (IT), in deze volgorde
+
+1. **Authentik** (`s1-admin` of `s2-admin`): Directory → Users → gebruiker → *Groups*: alle groepen verwijderen.
+2. *Overview* → **Deactivate**. Controle in de lijst Directory → Users: *Active: No*. (Het overzicht van de user toonde na de deactivatie een rood kruis met "Yes"; de lijst is betrouwbaarder.)
+3. *Credentials / Tokens* → *Sessions*: alle sessies verwijderen.
+4. **Jellyfin** (`pp-breakglass`): Dashboard → Apparaten → **alle** devices van de gebruiker verwijderen (vuilbakje per rij, niet *Remove all*). Elke SSO-login maakt een nieuw device met een eigen token, en Authentik kan dat niet intrekken: zonder deze stap blijft een open Jellyfin-sessie werken (R15, gezien in stap 39 en opnieuw op 02/12 om 20:46).
+5. **S1:** de Tailscale-login uit `group:minecraft` (en in het `tests`-blok naar `deny`), de naam uit `MC_WHITELIST` + `sudo docker compose up -d` op game01 (zie `docs/access/tailscale-policy.md`).
+6. **Controle:** nieuwe login geweigerd, kaart en admin geweigerd, `Test-NetConnection <GAME_TS> -Port 25565` → `False`, Minecraft "not white-listed", en Events toont de wijzigingen met de IT-user als actor.
+7. Alles in de change-log, met het uur.
+
+## Lessen uit de tests
+
+- **Geen single logout:** uitloggen in Authentik sluit een open Jellyfin-sessie niet (stap 38). Wie volledig weg moet, verliest ook zijn Jellyfin-devices (stap 4 hierboven).
+- **Groep weg ≠ sessie weg:** `t-pending` bleef in Jellyfin ingelogd nadat hij uit `pp-media-users` was gehaald. Authentik beslist alleen bij een nieuwe login.
+- **Testen met gescheiden sessies:** Chrome-incognitovensters delen hun cookies. Twee tests liepen daardoor als de verkeerde gebruiker (16:16 en 20:24). Test een andere identiteit in een andere browser (Edge InPrivate) en controleer de naam op het scherm.
+
+Details per test in `docs/testing/acceptance-tests.md`.

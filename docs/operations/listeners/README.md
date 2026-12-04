@@ -44,3 +44,15 @@ Docker zelf opent geen poort zolang er geen container met `ports:` draait.
 | edge01, game01 | weg: TCP/UDP 5355 (LLMNR) | uitgezet in stap 14 |
 
 Een luisterende poort is nog niet bereikbaar: de firewall beslist wie erbij mag. Op edge01 laat de input-chain poort 53 alleen toe op `eth0` en `tailscale0` (F02), en SSH alleen vanaf `10.21.2.100` (F11). De peerAPI van Tailscale (willekeurige TCP-poort op het Tailscale-adres) luistert wel, maar wordt door de input-chain geweigerd; Tailscale werkt zonder.
+
+## Eind (03/12/2026, stap 45)
+
+`edge01-eind.txt`, `media01-eind.txt` en `game01-eind.txt`, opgenomen met `sudo ss -tulpnH` op de volledige omgeving, 7 minuten na een herstart van de 3 VM's (`PVE-01`, 03/12). Apart van de vorige bestanden: `media01-na.txt` blijft het bewijs van stap 31.
+
+| VM | Verschil met de vorige meting | Waarom |
+|---|---|---|
+| edge01 | erbij t.o.v. `edge01-na-firewall.txt`: TCP 80 op `10.20.27.151` en `100.126.61.51` (`docker-proxy`) | Traefik (stap 32), alleen op de twee adressen van edge01, niet op `0.0.0.0` |
+| media01 | geen t.o.v. `media01-na.txt` (stap 31) | sindsdien geen nieuwe gepubliceerde poort; Authentik, Jellyfin, adminapp en join blijven op `10.20.27.152` |
+| game01 | erbij t.o.v. `game01-na-firewall.txt`: TCP 25565 op `0.0.0.0` en `[::]`, TCP 8082 op `10.20.27.153` (`docker-proxy`) | Minecraft (stap 27) moet via het lab én via de tailnet bereikbaar zijn, dus op alle adressen; de kaart (stap 34) alleen op het labadres |
+
+Elke poort staat met de firewallregel in de poorttabel van de runbook (sectie 12). Niet in de lijst: PostgreSQL 5432 (geen hostpoort, F15), RCON 25575 (uit, F10) en LLMNR 5355 (uit sinds stap 14).
