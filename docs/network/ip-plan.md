@@ -65,4 +65,4 @@ Elke VM is een eigen Tailscale-node met een tag (stap 23). De 100.x-adressen kom
 | media01 | 100.99.233.108 | `tag:media` | geen | nee | uit |
 | game01 | 100.102.206.95 | `tag:game` | geen | nee | uit |
 
-Controle (19/11/2026, per VM): `tailscale ip -4`; `tailscale debug prefs` toont `"AdvertiseRoutes": null`, `"ExitNodeID": ""`, `"RouteAll": false` en `"CorpDNS": false`; `tailscale status --json | jq .Self.Tags` toont de tag; `.Self.KeyExpiry` is leeg (expiry uit).
+Controle (19/11/2026, per VM): `tailscale ip -4`; `tailscale debug prefs` toont `"AdvertiseRoutes": null`, `"ExitNodeID": ""`, `"RouteAll": false` en `"CorpDNS": false`; `tailscale status --json | jq .Self.Tags` toont de tag; `.Self.KeyExpiry` is leeg (expiry uit). Hercontrole 04/12/2026 (stap 51) met `tailscale status --json` per VM: `.Self.Tags` is `tag:edge`, `tag:media` en `tag:game`, en geen enkele node adverteert subnetroutes (uitvoer in de [testmatrix](../testing/acceptance-tests.md#aanvullende-metingen-s1-04122026-stap-51-ocean)).
