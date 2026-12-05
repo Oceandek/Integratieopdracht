@@ -337,7 +337,7 @@ sudo docker compose up -d traefik         # alleen Traefik; geen --remove-orphan
 sudo docker compose ps                    # dns Up, traefik healthy (na ± 30 s)
 ```
 
-Een wijziging in `traefik/dynamic/` (routes, middlewares) zou zonder herstart opgepikt moeten worden na `pp-deploy` (`watch: true`; nog niet getest, komt in stap 41). Een wijziging in `traefik/traefik.yml` vraagt `sudo docker compose restart traefik`.
+Een wijziging in `traefik/dynamic/` (routes, middlewares) zou zonder herstart opgepikt moeten worden na `pp-deploy` (`watch: true` in `traefik.yml`). Dat hebben we niet apart getest: `pp-deploy` wisselt alleen de Git-branch en herstart geen containers, en bij de routes van stap 41 en de headerfix van 30/11 is niet genoteerd of Traefik daarna herstart werd. Controleer na een wijziging dus altijd de route zelf (`curl.exe --resolve`, zie `PRX-01`); werkt ze niet, doe dan `sudo docker compose restart traefik` (alle webroutes ± 30 s onderbroken). Een wijziging in `traefik/traefik.yml` vraagt altijd die herstart.
 
 ### Controles
 

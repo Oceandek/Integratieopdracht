@@ -107,7 +107,7 @@ Een fout in Authentik, de policy of de redirect URI was het dus niet: Authentik 
 | `sudo docker compose ps` op edge01 na `pp-deploy main` (30/11) | traefik `healthy`, dns `Up` |
 | Login vanaf een ander toestel (schoollaptop, 30/11), via Tailscale: hosts-regel uit, `Resolve-DnsName jellyfin.pixelpeak.test` geeft `100.126.61.51`, dus entrypoint `tailnet` | lukt via SSO |
 
-De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) volgt in stap 38 (`JEL-02`).
+De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) is uitgevoerd in stap 38: `JEL-02` PASS (01/12, `policy_execution` met `false`), zie punt 9.
 
 ## 8. Preventieve maatregel
 
@@ -118,10 +118,10 @@ De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) volgt 
 
 ## 9. Preventieve opvolging
 
-| Wat | Wie | Wanneer |
-|---|---|---|
-| Negatieve test `JEL-02` (gebruiker buiten `pp-media-users` geweigerd, `policy_execution` met `false`) | Ocean en Nicolas | stap 38 |
-| Bij de forward-auth-routes (admin, map) nakijken dat `DENY` daar geen login breekt | Ocean | stap 41 en 42 |
-| Bij de eindtests `X-Frame-Options` per route opnieuw controleren | Ocean | stap 45 |
-| R10 aanvullen: ook de client secret en de code gaan onversleuteld van media01 via edge01 naar Authentik, en de discovery loopt over HTTP | Nicolas | stap 49 |
-| TLS met een interne CA als uitbreiding: dan kan de HTTPS-discovery terug aan | team | buiten de minimumscope (p13), als restrisico R10 |
+| Wat | Wie | Wanneer | Status (05/12/2026) |
+|---|---|---|---|
+| Negatieve test `JEL-02` (gebruiker buiten `pp-media-users` geweigerd, `policy_execution` met `false`) | Ocean en Nicolas | stap 38 | **gedaan**: `JEL-02` PASS (01/12, #105), opnieuw gezien in `VPN-04` (05/12, `pp-allow-media-users` *Doorgeven: false*) |
+| Bij de forward-auth-routes (admin, map) nakijken dat `DENY` daar geen login breekt | Ocean | stap 41 en 42 | **gedaan**: de login via `admin.` en `map.` werkt (`IAM-01`, `MAP-01`, 02/12) |
+| Bij de eindtests `X-Frame-Options` per route opnieuw controleren | Ocean | stap 45 | **deels** (niet in stap 45; gemeten in stap 46, 05/12 14:21, `curl.exe -sI --resolve` op beide entrypoints): `join` en `auth` `DENY`, `jellyfin` `SAMEORIGIN`. `admin` en `map` geven zonder login een `302` zonder deze header: de forward auth antwoordt vóór de middleware `security-headers`; op een redirect zonder inhoud is dat geen risico. De header op de pagina na de login is niet gemeten |
+| R10 aanvullen: ook de client secret en de code gaan onversleuteld van media01 via edge01 naar Authentik, en de discovery loopt over HTTP | Nicolas | stap 49 | **gedaan** in stap 46 (05/12): R10 in `docs/testing/risk-register.md` |
+| TLS met een interne CA als uitbreiding: dan kan de HTTPS-discovery terug aan | team | buiten de minimumscope (p13), als restrisico R10 | **niet gedaan** (bewuste keuze, ADR 0007); blijft restrisico R10 |
