@@ -43,6 +43,24 @@
 - **Correctie na de meting (stap 14, `PVE-01`).** In stap 6 namen we aan dat ZFS de volledige diskgrootte meteen reserveert. Dat klopt niet: `local-zfs` staat al op `sparse` (thin provisioning, ingesteld door de docent; `refreservation none` op elke disk). Een disk neemt dus alleen de ruimte die echt gebruikt wordt (samen 6,6 GiB). We houden toch de kleinere disks en rekenen verder met het slechtste geval, zodat er ook bij volle disks minstens 15 GB vrij blijft. We wijzigen niets aan de storage-instellingen van de host (p4.1).
 - **Meting bij de eindtests (stap 45, `PVE-01`).** Alles draait en wordt gebruikt (video en Minecraft tegelijk), en elke container blijft onder zijn limiet. De host had vóór een herstart van de VM's 12 GiB RAM in gebruik (2,4 GiB beschikbaar), erna 9,4 GiB: een herstarte VM heeft zijn geheugen nog niet aangeraakt, en zonder ballooning geeft een VM het nooit terug. Het gebruik groeit dus weer naar de 10,5 GiB van de VM's plus de ZFS-cache, zoals hierboven berekend; swap was er nooit nodig. De disks samen gingen van 6,6 GiB (20/11) naar 13,8 GiB, vooral media01 (images, Authentik, testfilm); er blijft 53,2 GiB vrij, ruim boven 15 GB.
 
+## Monitoring
+
+p4.1 vraagt om CPU, RAM en opslag te monitoren tijdens de tests van Jellyfin en Minecraft. We monitoren op drie niveaus, met wat Proxmox en Docker zelf bieden. Een aparte monitoringstack (bv. Prometheus en Grafana) zou RAM kosten die het budget hierboven niet heeft; een stack met waarschuwingen staat bij de verbeteringen voor productie (procesdossier, reflectie).
+
+| Niveau | Wat | Hoe | Drempel |
+|---|---|---|---|
+| Proxmox-host | RAM, swap, opslag | `free -h`, `pvesm status`, `zfs get used` | minstens 1 GiB RAM beschikbaar; swap 0; minstens 15 GB vrij op `local-zfs` (p4.1) |
+| VM | CPU, RAM en disk, ook over tijd | Proxmox: VM → *Summary* (grafieken voor CPU, geheugen, netwerk en disk-IO); in de VM `uptime`, `free -h`, `df -h /` | CPU niet blijvend op 100 %; `/` onder 80 % |
+| Container | CPU en RAM tegenover de eigen limiet | `docker stats --no-stream` | onder 90 % van `mem_limit` |
+
+| Moment | Belasting | Host en VM's | Containers (hoogste waarden) | Bewijs |
+|---|---|---|---|---|
+| 03/12/2026 ± 18:28 (stap 45) | een video in Jellyfin (`t-media`) en een Minecraft-sessie tegelijk | host 9,4 GiB gebruikt, 5,2 GiB beschikbaar, swap 0; `local-zfs` 53,2 GiB vrij; `/` op edge01 29 %, game01 30 % | Authentik-server 34,7 % CPU en 515 MiB / 1,17 GiB; PostgreSQL 22,0 % CPU; Minecraft 13,9 % CPU en 1,64 / 2,5 GiB (65 %); Jellyfin 401 MiB / 2 GiB | `PVE-01` (03/12), [uitvoer](../testing/acceptance-tests.md#eindtests-s1-03122026-stap-45-ocean-vpn-02-sec-02-en-mgt-01-ook-nicolas) |
+| 04/12/2026 21:15 (stap 51) | geen (rust) | load 0,00-0,38; RAM beschikbaar: edge01 1,1 GiB, media01 3,4 GiB, game01 1,3 GiB; `/` 29-30 % | Minecraft 1,70 / 2,5 GiB (68 %); adminapp 47 / 64 MiB (74 %); Authentik-server 769 MiB / 1,17 GiB (64 %); Traefik 139 / 256 MiB (54 %) | [uitvoer](../testing/acceptance-tests.md#aanvullende-metingen-s1-04122026-stap-51-ocean) |
+| 27/11-04/12/2026 (stap 51) | de hele week, met de eindtests van 03/12 | Proxmox-grafieken per VM (*Summary*, periode *Week*, maximum): CPU-pieken edge01 ± 10 % van 1 vCPU, media01 ± 29 % en game01 ± 15 % van 2 vCPU; de herstart op 03/12 is zichtbaar als dip in het geheugen. Proxmox telt de page cache van de VM mee (game01 86 %); in de VM zelf bleef 1,3 GiB beschikbaar (`free -h`) | zie de rijen hierboven | [edge01](../testing/evidence/PVE-01-monitoring-edge01.png), [media01](../testing/evidence/PVE-01-monitoring-media01.png), [game01](../testing/evidence/PVE-01-monitoring-game01.png) |
+
+Geen enkele drempel werd geraakt: de host hield altijd ruim 1 GiB RAM beschikbaar zonder swap (laagste meting 2,4 GiB, vlak voor de herstarttest op 03/12), er bleef ruim meer dan 15 GB vrij, en geen container kwam boven 75 % van zijn limiet. De adminapp zit in rust het dichtst bij zijn (kleine) limiet van 64 MiB; dat is de eerste limiet die we zouden verhogen als hij groeit.
+
 ## Limieten op containers
 
 | Container | CPU | RAM | Reden |
