@@ -50,7 +50,7 @@ p4.1 vraagt om CPU, RAM en opslag te monitoren tijdens de tests van Jellyfin en 
 | Niveau | Wat | Hoe | Drempel |
 |---|---|---|---|
 | Proxmox-host | RAM, swap, opslag | `free -h`, `pvesm status`, `zfs get used` | minstens 1 GiB RAM beschikbaar; swap 0; minstens 15 GB vrij op `local-zfs` (p4.1) |
-| VM | CPU, RAM en disk, ook over tijd | Proxmox: VM → *Summary* (grafieken voor CPU, geheugen, netwerk en disk-IO); in de VM `uptime`, `free -h`, `df -h /` | CPU niet blijvend op 100 %; `/` onder 80 % |
+| VM | CPU, RAM en disk, ook over tijd | Proxmox: VM → *Summary* (grafieken voor CPU, geheugen, netwerk en disk-IO); in de VM `uptime`, `free -h`, `df -h /` | load average (15 min, `uptime`) onder het aantal vCPU's van de VM (edge01 1, media01 en game01 2), en de CPU-grafiek niet blijvend op 100 %; `/` onder 80 % |
 | Container | CPU en RAM tegenover de eigen limiet | `docker stats --no-stream` | onder 90 % van `mem_limit` |
 
 | Moment | Belasting | Host en VM's | Containers (hoogste waarden) | Bewijs |
