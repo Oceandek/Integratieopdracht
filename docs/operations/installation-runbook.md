@@ -337,12 +337,13 @@ sudo docker compose up -d traefik         # alleen Traefik; geen --remove-orphan
 sudo docker compose ps                    # dns Up, traefik healthy (na ± 30 s)
 ```
 
-Een wijziging in `traefik/dynamic/` (routes, middlewares) zou zonder herstart opgepikt moeten worden na `pp-deploy` (`watch: true`; nog niet getest, komt in stap 41). Een wijziging in `traefik/traefik.yml` vraagt `sudo docker compose restart traefik`.
+Een wijziging in `traefik/dynamic/` (routes, middlewares) pikt Traefik zonder herstart op na `pp-deploy` (`watch: true` in `traefik.yml`; `pp-deploy` wisselt alleen de Git-branch en herstart geen containers). Getest op 06/12 met fix #123: de nieuwe volgorde werkte ± 35 s na de deploy, Traefik bleef `Up`. Let op: op het moment van de deploy logde Traefik ± 2 s lang `ERR ... middleware ... does not exist` voor alle routers (vermoedelijk las hij `dynamic/` terwijl git de bestanden na elkaar schreef), daarna was de config volledig. Controleer na een wijziging dus de route zelf (`curl.exe --resolve`, zie `PRX-01`) en de log (hieronder); werkt de route niet, doe dan `sudo docker compose restart traefik` (alle webroutes ± 30 s onderbroken). Een wijziging in `traefik/traefik.yml` vraagt altijd die herstart.
 
 ### Controles
 
 ```bash
-sudo docker compose logs traefik | grep -E ' (ERR|WRN) '           # niets
+sudo docker compose logs traefik --since 15m | grep -E 'ERR|WRN'  # geen ERR; alleen WRN maxResponseBodySize voor authentik-forward (bij elke herlaadbeurt)
+# Zonder spaties rond ERR: Traefik kleurt het niveau (ANSI-codes), ' (ERR|WRN) ' vindt dan nooit iets (06/12, #123)
 sudo ss -tlnp | grep ':80 '                                        # alleen 10.20.27.151:80 en <EDGE_TS>:80
 dig @10.20.27.151 jellyfin.pixelpeak.test +short                   # 10.20.27.151 (DNS werkt nog)
 dig @<EDGE_TS> jellyfin.pixelpeak.test +short                      # <EDGE_TS>
@@ -419,6 +420,20 @@ Applications → Outposts → *authentik Embedded Outpost* → Edit → Advanced
 authentik_host: http://auth.pixelpeak.test/
 authentik_host_browser: http://auth.pixelpeak.test/
 ```
+
+### Applications, providers en policies (stap 37 en 40)
+
+Niet als blueprint in Git (beslissing #102); alle waarden staan in `media01/authentik/README.md`. Volgorde, met `s2-admin` of `s1-admin`:
+
+1. Eerst de blueprints laten toepassen: System → Blueprints → `pp-enrollment` en `pp-admin-step-up` op *Successful* (de flow `pp-admin-step-up` moet bestaan vóór de admin-provider).
+2. Customization → Policies → Create → *Expression Policy*: `pp-allow-media-users`, `pp-allow-it-admins` en `pp-allow-map`, met de expressie uit de README en **Execution logging** aan.
+3. Applications → Providers → Create:
+   - `Jellyfin`: *OAuth2/OpenID Provider*, Confidential, één Strict redirect URI, scopes `openid`, `email`, `profile`. Client ID en secret daarna alleen in de SSO-plugin van Jellyfin (`media01/README.md`), nooit in Git.
+   - `Provider for PixelPeak Admin`: *Proxy Provider*, **Forward auth (single application)**, external host `http://admin.pixelpeak.test`, authorization flow `pp-admin-step-up`, token validity `hours=1`.
+   - `Provider for PixelPeak Map`: idem met `http://map.pixelpeak.test`, flow `default-provider-authorization-implicit-consent`, token validity standaard.
+4. Applications → Applications → Create: `Jellyfin` (`jellyfin`), `PixelPeak Admin` (`pixelpeak-admin`) en `PixelPeak Map` (`pixelpeak-map`), elk met zijn provider. Per application → *Policy / Group / User Bindings* → de policy binden, order 0; policy engine mode *any*.
+5. Applications → Outposts → *authentik Embedded Outpost* → Edit → `PixelPeak Admin` en `PixelPeak Map` selecteren (Jellyfin niet: OIDC). Daarna *Refresh* tot de outpost groen is.
+6. Controle: `JEL-01`, `IAM-01`, `MAP-01` en `MAP-02` uit de testmatrix.
 
 ### Controles
 

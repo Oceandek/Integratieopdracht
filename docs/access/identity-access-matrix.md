@@ -1,6 +1,6 @@
-# Identity-access-matrix (v1)
+# Identity-access-matrix
 
-Welke testidentiteit welke dienst mag gebruiken, en welke component dat beslist. Dit is het ontwerp voor alle Authentik-tests (p6.6-p6.11, p7). De testidentiteiten staan in `docs/testing/acceptance-tests.md`.
+Welke testidentiteit welke dienst mag gebruiken, en welke component dat beslist. Eerst het ontwerp (opgesteld in stap 8, 17/11), daarna de werkelijke resultaten van de tests (p6.6-p6.11, p7). De testidentiteiten staan in `docs/testing/acceptance-tests.md`.
 
 Twee regels gelden overal:
 
@@ -35,15 +35,15 @@ Twee regels gelden overal:
 2. **Minecraft voor `t-player`:** de Authentik-groep `pp-playtesters` geeft zelf geen netwerktoegang. De speler moet apart in `group:minecraft` (Tailscale) en op de whitelist staan (p6.6 punt 6).
 3. **Kaart voor IT:** p6.10 laat `pp-it-admins` alleen toe "indien zo gemotiveerd". Motivatie: IT moet na een wijziging of storing kunnen controleren of de kaartroute werkt, zonder een extra testaccount. IT krijgt geen Jellyfin en geen Minecraft, omdat dat voor beheer niet nodig is (least privilege, p2).
 
-## Werkelijke resultaten (stap 38 en 42, 01/12 en 02/12/2026)
+## Werkelijke resultaten (stap 38 tot 46, 01/12 tot 05/12/2026)
 
 Gemeten met de echte routes en providers (stap 37, 40, 41). Per cel het resultaat en de test; "-" = niet apart getest. Details en bewijs in `docs/testing/acceptance-tests.md`.
 
 | Identiteit | join | Authentik-admin | Jellyfin | map | admin | Minecraft |
 |---|---|---|---|---|---|---|
 | anoniem (geen login) | `200` (`WEB-01`) | - | `302` (curl zonder login, 02/12) | `302` naar de login, ook met vervalste headers (`MAP-03`) | `302` naar de login, ook met vervalste headers (`IAM-02`) | via Tailscale geen pad (`VPN-03`) |
-| `t-pending` | - | - | zie stap 43 (`IAM-05`) | geweigerd (`MAP-02`) | zie stap 43 (`IAM-05`) | - |
-| `t-player` | `200` (`VPN-04`) | - | geweigerd door Authentik, geen Jellyfin-account (`JEL-02`, `VPN-04`) | geweigerd (`MAP-02`) | - | via `group:minecraft` + whitelist (`VPN-02`, `MC-01`) |
+| `t-pending` | - | geen beheer: `/if/admin/` stuurt naar `/if/user/`, "No Applications available" (`IAM-05`) | geweigerd door Authentik (`IAM-05`) | geweigerd (`MAP-02`, `IAM-05`) | geweigerd (`IAM-05`) | via Tailscale geen pad, lokaal "not white-listed" (`IAM-05`) |
+| `t-player` | `200` (`VPN-04`) | geen beheer: doorgestuurd naar `/if/user/`, "No Applications available" (`SEC-02`, 03/12) | geweigerd door Authentik, geen Jellyfin-account (`JEL-02`, `VPN-04`) | geweigerd (`MAP-02`), ook met een zelf meegestuurde `X-Authentik-Groups: pp-map-viewers` (`MAP-03`, 05/12) | - | via `group:minecraft` + whitelist (`VPN-02`, `MC-01`) |
 | `t-media` | - | - | toegang, film speelt met *Direct playing* (`JEL-01`, `VPN-01`) | geweigerd (`MAP-02`) | geweigerd (`IAM-01`) | - |
 | `t-map` | - | - | - | toegang, kaart met de markering (`MAP-01`) | ook als lid van `pp-it-admins` geweigerd: geen TOTP-toestel (`IAM-01`) | - |
 | `t-it` | - | toegang (`/if/admin/`, `IAM-01` eerste poging) | - | login via `map.` gebruikt voor de step-up-test (`IAM-01`) | toegang na TOTP, en een **nieuwe** TOTP-vraag na een login via `map.` (`IAM-01`); een vervalste `X-Authentik-Username` na login verandert niets (`IAM-02`) | - |
