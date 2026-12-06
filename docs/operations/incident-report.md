@@ -118,10 +118,10 @@ De negatieve test (een gebruiker buiten `pp-media-users` wordt geweigerd) is uit
 
 ## 9. Preventieve opvolging
 
-| Wat | Wie | Wanneer | Status (05/12/2026) |
+| Wat | Wie | Wanneer | Status (06/12/2026) |
 |---|---|---|---|
 | Negatieve test `JEL-02` (gebruiker buiten `pp-media-users` geweigerd, `policy_execution` met `false`) | Ocean en Nicolas | stap 38 | **gedaan**: `JEL-02` PASS (01/12, #105), opnieuw gezien in `VPN-04` (05/12, `pp-allow-media-users` *Doorgeven: false*) |
 | Bij de forward-auth-routes (admin, map) nakijken dat `DENY` daar geen login breekt | Ocean | stap 41 en 42 | **gedaan**: de login via `admin.` en `map.` werkt (`IAM-01`, `MAP-01`, 02/12) |
-| Bij de eindtests `X-Frame-Options` per route opnieuw controleren | Ocean | stap 45 | **deels** (niet in stap 45; gemeten in stap 46, 05/12 14:21, `curl.exe -sI --resolve` op beide entrypoints): `join` en `auth` `DENY`, `jellyfin` `SAMEORIGIN`. `admin` en `map` geven zonder login een `302` zonder deze header: de forward auth antwoordt vóór de middleware `security-headers`; op een redirect zonder inhoud is dat geen risico. De header op de pagina na de login is niet gemeten |
+| Bij de eindtests `X-Frame-Options` per route opnieuw controleren | Ocean | stap 45 | **gedaan**: gemeten in stap 46 (05/12 14:21, `curl.exe -sI --resolve` op beide entrypoints): `join` en `auth` `DENY`, `jellyfin` `SAMEORIGIN`; `admin` en `map` gaven zonder login een `302` zonder deze header, want de forward auth antwoordde vóór de middleware `security-headers`. Opgelost met fix #123 (PR #124, 06/12): `security-headers` staat nu vóór `authentik-forward`, en de `302` van `admin` en `map` heeft `X-Frame-Options: DENY` op beide entrypoints (`PRX-01` 06/12). De header op de pagina na de login is niet apart gemeten |
 | R10 aanvullen: ook de client secret en de code gaan onversleuteld van media01 via edge01 naar Authentik, en de discovery loopt over HTTP | Nicolas | stap 49 | **gedaan** in stap 46 (05/12): R10 in `docs/testing/risk-register.md` |
 | TLS met een interne CA als uitbreiding: dan kan de HTTPS-discovery terug aan | team | buiten de minimumscope (p13), als restrisico R10 | **niet gedaan** (bewuste keuze, ADR 0007); blijft restrisico R10 |

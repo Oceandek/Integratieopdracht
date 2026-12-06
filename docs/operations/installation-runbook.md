@@ -337,12 +337,13 @@ sudo docker compose up -d traefik         # alleen Traefik; geen --remove-orphan
 sudo docker compose ps                    # dns Up, traefik healthy (na ± 30 s)
 ```
 
-Een wijziging in `traefik/dynamic/` (routes, middlewares) zou zonder herstart opgepikt moeten worden na `pp-deploy` (`watch: true` in `traefik.yml`). Dat hebben we niet apart getest: `pp-deploy` wisselt alleen de Git-branch en herstart geen containers, en bij de routes van stap 41 en de headerfix van 30/11 is niet genoteerd of Traefik daarna herstart werd. Controleer na een wijziging dus altijd de route zelf (`curl.exe --resolve`, zie `PRX-01`); werkt ze niet, doe dan `sudo docker compose restart traefik` (alle webroutes ± 30 s onderbroken). Een wijziging in `traefik/traefik.yml` vraagt altijd die herstart.
+Een wijziging in `traefik/dynamic/` (routes, middlewares) pikt Traefik zonder herstart op na `pp-deploy` (`watch: true` in `traefik.yml`; `pp-deploy` wisselt alleen de Git-branch en herstart geen containers). Getest op 06/12 met fix #123: de nieuwe volgorde werkte ± 35 s na de deploy, Traefik bleef `Up`. Let op: op het moment van de deploy logde Traefik ± 2 s lang `ERR ... middleware ... does not exist` voor alle routers (vermoedelijk las hij `dynamic/` terwijl git de bestanden na elkaar schreef), daarna was de config volledig. Controleer na een wijziging dus de route zelf (`curl.exe --resolve`, zie `PRX-01`) en de log (hieronder); werkt de route niet, doe dan `sudo docker compose restart traefik` (alle webroutes ± 30 s onderbroken). Een wijziging in `traefik/traefik.yml` vraagt altijd die herstart.
 
 ### Controles
 
 ```bash
-sudo docker compose logs traefik | grep -E ' (ERR|WRN) '           # niets
+sudo docker compose logs traefik --since 15m | grep -E 'ERR|WRN'  # geen ERR; alleen WRN maxResponseBodySize voor authentik-forward (bij elke herlaadbeurt)
+# Zonder spaties rond ERR: Traefik kleurt het niveau (ANSI-codes), ' (ERR|WRN) ' vindt dan nooit iets (06/12, #123)
 sudo ss -tlnp | grep ':80 '                                        # alleen 10.20.27.151:80 en <EDGE_TS>:80
 dig @10.20.27.151 jellyfin.pixelpeak.test +short                   # 10.20.27.151 (DNS werkt nog)
 dig @<EDGE_TS> jellyfin.pixelpeak.test +short                      # <EDGE_TS>

@@ -67,7 +67,7 @@ Controle na de deploy (edge01): `curl -s -o /dev/null -w "%{http_code}\n" -H "Ho
 cd /opt/pixelpeak/edge01
 sudo docker compose logs traefik --since 15m --no-log-prefix | grep RouterName \
   | jq -r '[.ClientHost,.RequestHost,.RouterName,.entryPointName,.DownstreamStatus]|@tsv'
-sudo docker compose logs traefik | grep -E ' (ERR|WRN) '
+sudo docker compose logs traefik --since 15m | grep -E 'ERR|WRN'   # geen spaties rond ERR: het niveau is gekleurd (ANSI)
 ```
 
   Geen regel voor een verzoek: de host matcht geen router (404) of het verzoek kwam niet bij Traefik (DNS, firewall, Tailscale). `502`: de backend op media01 antwoordt niet. Het veld heet `entryPointName` (kleine e), niet `EntryPointName`.
