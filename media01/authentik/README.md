@@ -99,7 +99,7 @@ De adminapp en de wereldkaart hebben zelf geen login. Traefik vraagt bij elke re
 - `pp-it-admins` mag ook de kaart zien: IT moet de dienst kunnen controleren zonder zichzelf in `pp-map-viewers` te zetten (p6.10, motivatie in ADR 0008).
 - Beide applications zitten in de **embedded outpost** (Applications → Outposts → Edit → Applications). Jellyfin niet: dat gebruikt OIDC en praat zelf met Authentik.
 - Token validity: admin-provider **`hours=1`**, kaart-provider `hours=24` (standaard). Na de step-up zet de outpost een eigen cookie voor `admin.pixelpeak.test`; zolang die geldig is, komt er geen nieuwe TOTP-vraag. Korter = een gestolen cookie werkt minder lang (ADR 0008, review #100).
-- De applications, providers en policies van stap 40 zijn in de UI gemaakt en staan (nog) niet als code in Git. Na de tests van stap 42 exporteren we ze als blueprint, zoals `pp-enrollment.yaml`, nadat we de export op secrets hebben nagekeken (p10).
+- De applications, providers en policies (admin, kaart en Jellyfin) staan bewust **niet** als blueprint in Git, maar in de tabellen van dit bestand: dat is onze Authentik-configuratie zonder secrets (p9). Waarom: een blueprint in `blueprints/` past de worker automatisch toe op het draaiende systeem, dus een export die we aan het einde toevoegen kan de geteste configuratie ongemerkt wijzigen, en de Jellyfin-provider bevat een client secret dat niet in Git mag (p10). Wat gedrag bepaalt (enrollment en step-up) staat wel als blueprint. Herbouwen gaat met het klikpad in de runbook (sectie 11, *Applications, providers en policies*). Beslissing: issue #102.
 
 ### Step-up flow `pp-admin-step-up`
 

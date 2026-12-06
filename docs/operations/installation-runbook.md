@@ -421,6 +421,20 @@ authentik_host: http://auth.pixelpeak.test/
 authentik_host_browser: http://auth.pixelpeak.test/
 ```
 
+### Applications, providers en policies (stap 37 en 40)
+
+Niet als blueprint in Git (beslissing #102); alle waarden staan in `media01/authentik/README.md`. Volgorde, met `s2-admin` of `s1-admin`:
+
+1. Eerst de blueprints laten toepassen: System → Blueprints → `pp-enrollment` en `pp-admin-step-up` op *Successful* (de flow `pp-admin-step-up` moet bestaan vóór de admin-provider).
+2. Customization → Policies → Create → *Expression Policy*: `pp-allow-media-users`, `pp-allow-it-admins` en `pp-allow-map`, met de expressie uit de README en **Execution logging** aan.
+3. Applications → Providers → Create:
+   - `Jellyfin`: *OAuth2/OpenID Provider*, Confidential, één Strict redirect URI, scopes `openid`, `email`, `profile`. Client ID en secret daarna alleen in de SSO-plugin van Jellyfin (`media01/README.md`), nooit in Git.
+   - `Provider for PixelPeak Admin`: *Proxy Provider*, **Forward auth (single application)**, external host `http://admin.pixelpeak.test`, authorization flow `pp-admin-step-up`, token validity `hours=1`.
+   - `Provider for PixelPeak Map`: idem met `http://map.pixelpeak.test`, flow `default-provider-authorization-implicit-consent`, token validity standaard.
+4. Applications → Applications → Create: `Jellyfin` (`jellyfin`), `PixelPeak Admin` (`pixelpeak-admin`) en `PixelPeak Map` (`pixelpeak-map`), elk met zijn provider. Per application → *Policy / Group / User Bindings* → de policy binden, order 0; policy engine mode *any*.
+5. Applications → Outposts → *authentik Embedded Outpost* → Edit → `PixelPeak Admin` en `PixelPeak Map` selecteren (Jellyfin niet: OIDC). Daarna *Refresh* tot de outpost groen is.
+6. Controle: `JEL-01`, `IAM-01`, `MAP-01` en `MAP-02` uit de testmatrix.
+
 ### Controles
 
 ```bash
