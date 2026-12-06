@@ -34,13 +34,13 @@ http:
       rule: "Host(`admin.pixelpeak.test`)"
       entryPoints: [lab, tailnet]
       service: adminapp
-      middlewares: [strip-identity-headers, authentik-forward, security-headers]   # volgorde: eerst strippen, dan echte headers (p6.9)
+      middlewares: [strip-identity-headers, security-headers, authentik-forward]   # eerst strippen (p6.9); security-headers voor forward auth, zodat ook de 302 naar de login ze krijgt (p6.5)
 
     map:
       rule: "Host(`map.pixelpeak.test`)"
       entryPoints: [lab, tailnet]
       service: worldmap
-      middlewares: [strip-identity-headers, authentik-forward, security-headers]
+      middlewares: [strip-identity-headers, security-headers, authentik-forward]
 
   services:
     join:

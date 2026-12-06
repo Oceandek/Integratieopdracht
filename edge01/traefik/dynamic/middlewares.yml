@@ -1,5 +1,7 @@
 # Traefik dynamic config: middlewares (p6.5, p6.9).
-# Volgorde op een beschermde route: strip-identity-headers -> authentik-forward -> security-headers.
+# Volgorde op een beschermde route: strip-identity-headers -> security-headers -> authentik-forward.
+# security-headers staat voor forward auth: antwoordt de outpost zelf (302 naar de login), dan krijgt ook dat
+# antwoord de headers. security-headers zet alleen antwoordheaders, dus het strippen (IAM-02) verandert niet.
 
 http:
   middlewares:
