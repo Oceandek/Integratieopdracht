@@ -62,6 +62,8 @@ Elk patroon heeft een eigen keten. Netwerktoegang (Tailscale of het lab) geeft a
 | Uitnodigingspagina (p3.4) | kandidaat -> lab (`10.20.27.151`) of Tailscale -> Traefik `join.pixelpeak.test` -> statische pagina `10.20.27.152:8081` | geen login; backendpoort alleen vanaf `edge01` | F01, F02, F03, F04 | `WEB-01`, `WEB-02` |
 | Wereldkaart (p3.5) | kaartgebruiker -> Tailscale -> Traefik `map.pixelpeak.test` -> forward auth -> kaart `10.20.27.153:8082` | groep `pp-map-viewers`; backendpoort alleen vanaf `edge01`; draait op `game01`, niet op `edge01` | F02, F05, F06, F16 | `MAP-01`, `MAP-02`, `MAP-03` |
 
+Per patroon de positieve en negatieve tests en wat er bij uitval gebeurt: [Samenhang van de vijf toegangspatronen](../testing/acceptance-tests.md#samenhang-van-de-vijf-toegangspatronen-eindtoestand) in de testmatrix.
+
 ## Trust boundaries
 
 Een trust boundary is een grens waar verkeer gecontroleerd wordt voor het verder mag. Elke grens beslist over iets anders. Geen enkele grens geeft op zichzelf toegang tot de hele omgeving (p1.1, p2).
