@@ -37,7 +37,7 @@ services:
     image: docker.io/library/nginx:1.30.6-alpine   # zelfde versie als de join-pagina op media01
     restart: unless-stopped
     ports:
-      - "10.20.27.153:8082:80"         # alleen het labadres, niet het Tailscale-adres
+      - "8082:80"         # alleen het labadres, niet het Tailscale-adres
     volumes:
       - /srv/map:/usr/share/nginx/html:ro   # uitvoer van world-map/render.sh, niet in Git
     mem_limit: 256m                     # p6.10: kaartwebcontainer max. 256 MB

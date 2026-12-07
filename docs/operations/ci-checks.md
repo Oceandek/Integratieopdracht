@@ -43,3 +43,5 @@ Elke uitzondering staat in `scripts/ci-checks.py` in een lijst, met de reden. Ee
 - De checks zien alleen wat in Git staat. Een lokale wijziging op een VM (zoals de fout van stap 47, `git status` op edge01) zien ze niet. Daarvoor blijft `git status` in `/opt/pixelpeak` en `pp-deploy` nodig.
 - Patronen vangen bekende vormen van secrets, geen willekeurig wachtwoord in gewone tekst. De handmatige controle van screenshots (stap 51) blijft nodig: CI leest geen afbeeldingen.
 - `nft -c` controleert de syntax en de structuur, niet of een regel inhoudelijk juist is. Dat doen de negatieve tests (`PRX-02`, `PRX-03`, `MAP-03`).
+
+CI-01 testregel (nepwaarde, niet echt): tskey-auth-NEPTEST-NIETECHT0000

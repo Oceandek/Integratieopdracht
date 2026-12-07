@@ -34,7 +34,7 @@ http:
       rule: "Host(`admin.pixelpeak.test`)"
       entryPoints: [lab, tailnet]
       service: adminapp
-      middlewares: [strip-identity-headers, security-headers, authentik-forward]   # eerst strippen (p6.9); security-headers voor forward auth, zodat ook de 302 naar de login ze krijgt (p6.5)
+      middlewares: [strip-identity-headers, authentik-forward, security-headers]   # eerst strippen (p6.9); security-headers voor forward auth, zodat ook de 302 naar de login ze krijgt (p6.5)
 
     map:
       rule: "Host(`map.pixelpeak.test`)"
@@ -63,4 +63,4 @@ http:
         servers: [{ url: "http://10.20.27.152:8080" }]
     worldmap:                                  # kaart op game01 (stap 34); F05 laat edge01 toe, F06 weigert de rest
       loadBalancer:
-        servers: [{ url: "http://10.20.27.153:8082" }]
+        servers: [{ url: "http://10.20.27.153:8083" }]
