@@ -1,0 +1,53 @@
+# PixelPeak CI-checks (uitbreiding p13). Zie docs/operations/ci-checks.md en ADR 0009.
+# Leest alleen de repo: geen secrets, geen toegang tot de VM's of de tailnet.
+name: ci-checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read          # minimum: alleen de code lezen, niets schrijven (ook ingesteld als standaard in de repo)
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pp-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"   # uit gitleaks_8.30.1_checksums.txt
+    steps:
+      - name: Code ophalen (volledige geschiedenis voor de secretscan)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, vastgepind op SHA
+        with:
+          fetch-depth: 0
+          persist-credentials: false   # het token blijft niet achter in .git/config
+
+      - name: Tools uit de Ubuntu-repo (gesigneerd)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml nftables
+
+      - name: Configuratiechecks (secrets, Compose, nftables, Traefik)
+        run: python3 scripts/ci-checks.py
+
+      - name: nftables-syntax (nft -c, laadt niets)
+        run: |
+          for f in edge01/nftables.conf media01/nftables.conf game01/nftables.conf; do
+            sudo nft -c -f "$f" && echo "ok   [nft -c] $f"
+          done
+
+      - name: Secretscan over de hele Git-geschiedenis (gitleaks, checksum gecontroleerd)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
