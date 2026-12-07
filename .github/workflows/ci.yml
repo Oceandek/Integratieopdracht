@@ -38,12 +38,14 @@ jobs:
         run: python3 scripts/ci-checks.py
 
       - name: nftables-syntax (nft -c, laadt niets)
+        if: ${{ !cancelled() }}   # ook als een vorige check rood is: alle fouten in een run
         run: |
           for f in edge01/nftables.conf media01/nftables.conf game01/nftables.conf; do
             sudo nft -c -f "$f" && echo "ok   [nft -c] $f"
           done
 
       - name: Secretscan over de hele Git-geschiedenis (gitleaks, checksum gecontroleerd)
+        if: ${{ !cancelled() }}
         run: |
           cd "$RUNNER_TEMP"
           curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
