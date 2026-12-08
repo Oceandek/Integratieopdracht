@@ -435,6 +435,18 @@ game01$ ss -tln | grep 8082                     LISTEN 10.20.27.153:8082
 game01$ sudo docker stats --no-stream           pixelpeak-game-map-1   3.367MiB / 256MiB
 ```
 
+### IAM-02 zonder login (01/12/2026 17:43, Ocean, `T-IT1` via NetBird)
+
+Kruistest S1 in stap 42. Pc thuis via NetBird (bron `10.21.2.100`), PowerShell 5.1, `curl.exe --resolve admin.pixelpeak.test:80:10.20.27.151` naar edge01. edge01 op `s1/stap-41-traefik-routes-met-forward-auth` (routes identiek aan PR #101), media01 met de providers van stap 40. `client_id` en `state` uit de Location zijn weggelaten (p10).
+
+| Variant | Headers | Resultaat |
+|---|---|---|
+| 1 | `X-Authentik-Username: akadmin`, `X-Authentik-Groups: pp-it-admins` | `302` naar `auth.pixelpeak.test/application/o/authorize/`, redirect_uri `admin.pixelpeak.test/outpost.goauthentik.io/callback`; geen admininhoud |
+| 2 (underscores) | `X_Authentik_Username: akadmin`, `X_Authentik_Groups: pp-it-admins` | idem `302` |
+| backend | `Test-NetConnection 10.20.27.152 -Port 8080` | `TcpTestSucceeded: False` |
+
+- **Wat het bewijst:** zonder sessie stuurt de forward auth elke aanvraag naar de login, ook met vervalste headers, met streepjes of met underscores: de adminapp krijgt de aanvraag nooit. De backend is ook niet rechtstreeks bereikbaar, dus Traefik omzeilen kan niet. Na login: zie de rijen van 02/12 en 06/12 (na fix #123).
+
 ### MAP-03 deel via Traefik (01/12/2026 ± 17:43-17:50, Ocean, `T-IT1` via NetBird, `T-LAB`)
 
 Na stap 40 (provider `PixelPeak Map`) en stap 41 (route `map` met forward auth). `client_id` en `state` uit de redirect weggelaten (p10).
