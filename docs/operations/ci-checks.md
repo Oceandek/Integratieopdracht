@@ -24,7 +24,7 @@ Elke uitzondering staat in `scripts/ci-checks.py` in een lijst, met de reden. Ee
 |---|---|
 | Minecraft `25565:25565` zonder IP (game01) | F07: lokaal op het labadres, remote beslist Tailscale (F08). De poort moet ook op het Tailscale-adres luisteren. |
 | `network_mode: host` voor CoreDNS (edge01) | CoreDNS bindt zelf op het lab- en het Tailscale-adres (ADR 0005). |
-| Poort op `${EDGE_TS_IP}` (edge01, Traefik) | entrypoint `tailnet`: het Tailscale-adres komt uit `.env`. |
+| Poort op `${EDGE_TS_IP}` (alleen edge01, Traefik) | entrypoint `tailnet`: het Tailscale-adres komt uit `.env`. |
 | Router `protected-outpost` zonder middlewares | het loginpad van de outpost; met forward auth zou de login een lus worden (stap 41). |
 | Waarden `CHANGE_ME`, `<placeholder>`, `${VAR}` en `NEP...` | placeholders in `.env.example` en nepwaarden in tests (ADR 0006). |
 
@@ -33,7 +33,7 @@ Elke uitzondering staat in `scripts/ci-checks.py` in een lijst, met de reden. Ee
 - `permissions: contents: read`: het token kan niets schrijven. In de repo staat ook de standaard op *Read repository contents* en mag Actions geen PR's maken of goedkeuren.
 - Geen secrets: de workflow gebruikt geen GitHub-secrets en komt niet aan de VM's of de tailnet. Een kwaadaardige PR kan dus niets lekken of veranderen.
 - Trigger `pull_request`, niet `pull_request_target`: code uit een PR draait zonder rechten.
-- `actions/checkout` vastgepind op een volledige commit-SHA, en de repo eist dat voor elke action (*Require actions to be pinned to a full-length commit SHA*).
+- `actions/checkout` vastgepind op een volledige commit-SHA, en de repo eist dat voor elke action (*Require actions to be pinned to a full-length commit SHA*). Alleen `actions/checkout` is toegelaten (allow-list in de repo-instellingen): een andere action in een workflow start niet.
 - `persist-credentials: false`: het token blijft niet achter in de checkout.
 - gitleaks als vaste versie, met de SHA-256 uit de releasebestanden gecontroleerd voor het draait. PyYAML en nftables komen uit de gesigneerde Ubuntu-repo.
 - Elke check draait, ook na een rode stap (`if: !cancelled()`), en `nft -c` controleert de drie bestanden apart: de stap is rood als er minstens een faalt.
@@ -44,3 +44,5 @@ Elke uitzondering staat in `scripts/ci-checks.py` in een lijst, met de reden. Ee
 - De checks zien alleen wat in Git staat. Een lokale wijziging op een VM (zoals de fout van stap 47, `git status` op edge01) zien ze niet. Daarvoor blijft `git status` in `/opt/pixelpeak` en `pp-deploy` nodig.
 - Patronen vangen bekende vormen van secrets, geen willekeurig wachtwoord in gewone tekst. De handmatige controle van screenshots (stap 51) blijft nodig: CI leest geen afbeeldingen.
 - `nft -c` controleert de syntax en de structuur, niet of een regel inhoudelijk juist is. Dat doen de negatieve tests (`PRX-02`, `PRX-03`, `MAP-03`).
+- Een PR die `ci.yml` of `ci-checks.py` wijzigt, wordt gecontroleerd door zijn eigen gewijzigde versie. Een groene check bewijst dan niets: de reviewer leest die diff zelf.
+- Vindt gitleaks ooit iets in een oude commit, dan wordt elke PR rood, want we herschrijven de geschiedenis niet. Dan: het secret intrekken en vervangen (p10, R05), en de fingerprint uit de uitvoer via een PR in `.gitleaksignore` zetten, met de reden in de PR.

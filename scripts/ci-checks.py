@@ -48,7 +48,7 @@ SECRET_PATRONEN = [
     ("invite-token", r"itoken=[0-9a-f-]{8}"),
     ("client_secret", r"client_secret[\"' ]*[:=][\"' ]*[A-Za-z0-9]{16}"),
     ("private key", r"BEGIN [A-Z ]*PRIVATE KEY"),
-    ("wachtwoord of token in env", r"(PASS|PASSWORD|SECRET|SECRET_KEY|TOKEN|KEY)=(?!NEP)[^C<$.\s`\"']"),
+    ("wachtwoord of token in env", r"(PASS|PASSWORD|SECRET|SECRET_KEY|TOKEN|KEY)=(?!NEP|CHANGE_ME)[^<$.\s`\"']"),
     # extra uit p10: sessiecookies van Authentik en JWT's
     ("Authentik-cookie", r"authentik_(session|proxy_[0-9a-f]+)=[A-Za-z0-9._-]{16}"),
     ("JWT", r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
@@ -117,8 +117,8 @@ def check_compose():
                 host_ip, hostpoort = m.group(1), m.group(2)
                 if host_ip == LAB_IP[vm]:
                     gepubliceerd[vm].add(int(hostpoort))
-                elif re.fullmatch(r"\$\{[A-Z_]*TS_IP(:\?[^}]*)?\}", host_ip):
-                    pass  # Tailscale-adres van deze VM uit .env (alleen edge01)
+                elif vm == "edge01" and re.fullmatch(r"\$\{[A-Z_]*TS_IP(:\?[^}]*)?\}", host_ip):
+                    pass  # Tailscale-adres van edge01 uit .env (entrypoint tailnet); op andere VM's niet toegelaten
                 else:
                     fail("compose", f"{waar}: poort '{p}' op een ander adres dan het labadres {LAB_IP[vm]}")
     if not any(f.startswith("FAIL [compose]") for f in fouten):
