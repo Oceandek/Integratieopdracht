@@ -28,7 +28,7 @@ Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de to
 | [Projectcharter](docs/architecture/project-charter.md) | doel, rollen, scope, planning, afspraken, Definition of Done |
 | [Architectuuroverzicht](docs/architecture/overview.md) | het schema, de trust boundaries en de vijf toegangspatronen |
 | [Resourcebudget](docs/architecture/resource-budget.md) | budget per VM en het gemeten verbruik |
-| [Beslissingen (ADR)](docs/architecture/decisions/) | [0001 template](docs/architecture/decisions/0001-cloud-init-template.md) · [0002 Docker](docs/architecture/decisions/0002-docker-zonder-docker-groep.md) · [0003 nftables](docs/architecture/decisions/0003-nftables-prerouting.md) · [0004 Tailscale](docs/architecture/decisions/0004-tailscale-zonder-subnetrouter.md) · [0005 DNS](docs/architecture/decisions/0005-split-horizon-dns.md) · [0006 accesslog](docs/architecture/decisions/0006-accesslog-zonder-pad.md) · [0007 geen TLS](docs/architecture/decisions/0007-geen-tls-in-minimum.md) · [0008 OIDC of forward auth](docs/architecture/decisions/0008-oidc-versus-forward-auth.md) |
+| [Beslissingen (ADR)](docs/architecture/decisions/) | [0001 template](docs/architecture/decisions/0001-cloud-init-template.md) · [0002 Docker](docs/architecture/decisions/0002-docker-zonder-docker-groep.md) · [0003 nftables](docs/architecture/decisions/0003-nftables-prerouting.md) · [0004 Tailscale](docs/architecture/decisions/0004-tailscale-zonder-subnetrouter.md) · [0005 DNS](docs/architecture/decisions/0005-split-horizon-dns.md) · [0006 accesslog](docs/architecture/decisions/0006-accesslog-zonder-pad.md) · [0007 geen TLS](docs/architecture/decisions/0007-geen-tls-in-minimum.md) · [0008 OIDC of forward auth](docs/architecture/decisions/0008-oidc-versus-forward-auth.md) · [0009 CI-checks](docs/architecture/decisions/0009-ci-checks.md) |
 
 ### 2. Proxmox en netwerk
 
@@ -63,6 +63,7 @@ Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de to
 |---|---|
 | [Installatie-runbook](docs/operations/installation-runbook.md) | de installatie per laag, reproduceerbaar |
 | [Change-log](docs/operations/change-log.md) | elke wijziging en elk probleem (p6.12) |
+| [CI-checks](docs/operations/ci-checks.md) | uitbreiding p13: automatische checks bij elke PR (secrets, Compose, nftables, Traefik) |
 | [Listeners](docs/operations/listeners/) | `ss -tulpn` voor en na, per VM |
 | [Incidentrapport](docs/operations/incident-report.md) | één incident in 9 punten |
 
