@@ -37,7 +37,7 @@ Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de to
 | [Netwerkplan Proxmox](proxmox/network-plan.md) | de uitgangssituatie, `vmbr0` en wat niet gewijzigd mag worden |
 | [VM-inventaris](proxmox/vm-inventory.md) | VM's, resources, IP, NIC, OS |
 | [IP-plan](docs/network/ip-plan.md) | adressen, conflictcontrole, IT-toestellen, Tailscale-IP's |
-| [Zones en toegangsregelmatrix](docs/network/zones-access-matrix.md) | zones, de stromen F01-F18, managementpolicy, loggingafspraken |
+| [Zones en toegangsregelmatrix](docs/network/zones-access-matrix.md) | zones, de stromen F01-F19, managementpolicy, loggingafspraken |
 
 ### 3. Toegang
 

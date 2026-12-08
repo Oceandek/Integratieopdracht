@@ -80,7 +80,7 @@ sudo docker compose logs traefik --since 15m | grep -E 'ERR|WRN'   # geen spatie
 
 "Publiek" betekent in deze opdracht niet het internet (p6.5, p14). Onze afspraak (charter, beslissing 7):
 
-- **Publieke buitenzijde = elke client in het labnet `10.20.0.0/16`** zonder Tailscale en zonder login. Die bereikt alleen `10.20.27.151:80` (Traefik, F01) en lokaal Minecraft (F07), geen backendpoort (F17).
+- **Publieke buitenzijde = elke client in het labnet `10.20.0.0/16`** zonder Tailscale en zonder login. Die bereikt alleen `10.20.27.151:80` (Traefik) en `:53` (DNS) op edge01 (F01) en lokaal Minecraft (F07), geen backendpoort (F17).
 - **Testclient: `T-LAB`**, de shell van de Proxmox-host (`10.20.27.6`). Dat is een benadering van een gast: de host is een vertrouwde machine, maar staat wel in het labnet zonder Tailscale.
 - Alleen `join.pixelpeak.test` is zonder login bruikbaar. Auth en Jellyfin zijn bereikbaar, maar tonen pas inhoud na een login via Authentik.
 - Niets wordt op het internet gepubliceerd: geen portforwarding, geen publieke DNS, geen Tailscale Funnel.

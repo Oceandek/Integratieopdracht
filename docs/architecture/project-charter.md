@@ -83,7 +83,7 @@ Bijgewerkt in stap 52 (08/12/2026), na de mijlpaal van week 11. "Af" is de datum
 - **Tempo:** gestart op 12/11, mijlpaal 11 af op 08/12. We werkten in blokken en niet een mijlpaal per kalenderweek. Daardoor zetten we de tags `week-01` tot `week-07` pas op 29/11, en niet na de laatste PR van elke week zoals afgesproken.
 - **Rollen:** de verdeling bleef. Alleen stap 37 en 41 gingen van S2 naar S1 (week 9 en 10). De kruistests van S1 op het identity-deel gebeurden zoals gepland (bv. `JEL-02`, stap 38).
 - **Scope:** alles uit *Wel* is gebouwd en getest, niets uit *Niet*. Gepland waren 28 acceptatietests; het werden er 29: `CI-01` kwam erbij met de uitbreiding, die we pas na de eindtests van stap 45 en 46 deden (zoals afgesproken in *Scope*).
-- **Uren:** gepland 25 tot 30 per student. Werkelijk, tot en met week 11: Ocean 63 uur, Nicolas 40 uur (bijdragenota's). Het meeste ging naar week 9 tot 11: Authentik, de eindtests en het dossier.
+- **Uren:** gepland 25 tot 30 per student. Werkelijk, tot en met week 11: Ocean 63 uur, Nicolas 39,5 uur (bijdragenota's). Het meeste ging naar week 9 tot 11: Authentik, de eindtests en het dossier.
 
 ## Afspraken
 
