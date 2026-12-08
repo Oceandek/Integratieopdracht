@@ -5,7 +5,8 @@ if git diff --cached --name-only | grep -E '(^|/)\.env$'; then
   echo "Haal het eruit met: git restore --staged <bestand>"
   exit 1
 fi
-if git diff --cached -U0 | grep '^+' | grep -iE 'tskey-[a-z]+-[A-Za-z0-9]{6}|itoken=[0-9a-f-]{8}|client_secret["'"'"' ]*[:=]["'"'"' ]*[A-Za-z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY|(PASS|PASSWORD|SECRET_KEY)=[^C<$.[:space:]]'; then
+# CHANGE_ME en NEP... (nepwaarden in tests) zijn toegelaten: eerst vervangen door <, dan zoeken.
+if git diff --cached -U0 | grep '^+' | sed -E 's/=(CHANGE_ME|NEP)/=</g' | grep -iE 'tskey-[a-z]+-[A-Za-z0-9]{6}|itoken=[0-9a-f-]{8}|client_secret["'"'"' ]*[:=]["'"'"' ]*[A-Za-z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY|(PASS|PASSWORD|SECRET_KEY)=[^<$.[:space:]]'; then
   echo "STOP: mogelijk secret in je wijziging. Gebruik CHANGE_ME of <placeholder>."
   exit 1
 fi
