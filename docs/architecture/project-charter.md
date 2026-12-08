@@ -61,6 +61,30 @@ We volgen de wekelijkse mijlpalen uit de opdracht (p8). Elke week eindigt met bi
 
 We rekenen op ongeveer 25 tot 30 uur per student (p4).
 
+## Gepland versus werkelijk
+
+Bijgewerkt in stap 52 (08/12/2026), na de mijlpaal van week 11. "Af" is de datum van de commit met de tag `week-NN`.
+
+| Week | Gepland | Af | Wat anders liep |
+|---|---|---|---|
+| 1 | charter, rollen, IP-plan, budget, schets, risico's | 18/11 | - |
+| 2 | VM's, SSH, Docker | 24/11 | - |
+| 3 | zones, trust boundaries, toegangsregelmatrix | 16/11 | voor week 1 en 2 af: de matrix en de stromen F01-F18 stonden er voor we bouwden |
+| 4 | host-firewall, eerste negatieve tests | 27/11 | - |
+| 5 | Tailscale, tags en policy | 24/11 | - |
+| 6 | DNS, Minecraft, VPN-tests | 27/11 | - |
+| 7 | padanalyse VPN, zichtbaarheid; Traefik-config | 27/11 | de Traefik-config (stap 30) was al op 17/11 klaar |
+| 8 | Traefik, Jellyfin, uitnodigingspagina, kaart | 29/11 | - |
+| 9 | Authentik, uitnodigingen, Jellyfin via OIDC | 02/12 | het Authentik-deel liep achter: Ocean nam stap 37 (Jellyfin via OIDC) over ([#86](https://github.com/Oceandek/Integratieopdracht/issues/86)) |
+| 10 | forward auth, TOTP, lifecycle, uitvaltests | 04/12 | Ocean nam ook stap 41 (Traefik-routes met forward auth) over (#86) |
+| 11 | eindtests, dossier, incidentrapport, demo-oefening | 08/12 | uitbreiding p13 erbij: CI-checks ([ADR 0009](decisions/0009-ci-checks.md)) |
+| 12 | verdediging | - | - |
+
+- **Tempo:** gestart op 12/11, mijlpaal 11 af op 08/12. We werkten in blokken en niet een mijlpaal per kalenderweek. Daardoor zetten we de tags `week-01` tot `week-07` pas op 29/11, en niet na de laatste PR van elke week zoals afgesproken.
+- **Rollen:** de verdeling bleef. Alleen stap 37 en 41 gingen van S2 naar S1 (week 9 en 10). De kruistests van S1 op het identity-deel gebeurden zoals gepland (bv. `JEL-02`, stap 38).
+- **Scope:** alles uit *Wel* is gebouwd en getest, niets uit *Niet*. Gepland waren 28 acceptatietests; het werden er 29: `CI-01` kwam erbij met de uitbreiding, die we pas na de eindtests van stap 45 en 46 deden (zoals afgesproken in *Scope*).
+- **Uren:** gepland 25 tot 30 per student. Werkelijk, tot en met week 11: Ocean 63 uur, Nicolas 40 uur (bijdragenota's). Het meeste ging naar week 9 tot 11: Authentik, de eindtests en het dossier.
+
 ## Afspraken
 
 - **Communicatie:** via `Discord`. Wie op de ander wacht, laat dat meteen weten.
