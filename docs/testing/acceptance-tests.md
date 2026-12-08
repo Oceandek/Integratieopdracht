@@ -520,7 +520,7 @@ S2 speelt de kandidaat met de eigen Tailscale-login en Minecraft-naam (`t-pendin
 | gedeactiveerd (na 21:31) | geen peer meer (21:42) | join → "You are not white-listed on this server!" (21:49) |
 
 ```text
-game01$ sudo docker compose logs -f --since 1m minecraft | grep -i -E "white|lost connection|TacticalNuke"     (tijden in UTC)
+game01$ sudo docker compose logs -f --since 1m minecraft | grep -i -E "white|lost connection|<MC_S2>"     (tijden in UTC)
 [20:10:35] [User Authenticator #1/INFO]: UUID of player <MC_S2> is <uuid>
 [20:10:35] [Server thread/INFO]: Disconnecting <MC_S2> (/10.21.2.100:56153): You are not white-listed on this server!
 [20:10:36] [Server thread/INFO]: <MC_S2> (/10.21.2.100:56153) lost connection: You are not white-listed on this server!
