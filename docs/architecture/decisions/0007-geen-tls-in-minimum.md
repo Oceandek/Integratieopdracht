@@ -8,7 +8,7 @@
 
 Traefik op `edge01` publiceert de webdiensten op HTTP poort 80, op het labadres (`10.20.27.151`) en op het Tailscale-adres (`100.126.61.51`), stap 32. TLS (HTTPS) staat in de opdracht bij de **uitbreidingen**: "TLS met een goed gedocumenteerde interne CA of veilige ACME-opstelling" (p13). Uitbreidingen pas als alle minimumtests slagen (p13). Het domein `pixelpeak.test` is een intern testdomein: er bestaat geen publieke DNS voor, dus een publiek certificaat (Let's Encrypt) kan niet.
 
-Over HTTP gaan wel gevoelige gegevens: het wachtwoord bij een Authentik-login, de sessiecookie van Authentik, en straks de OIDC-codes en tokens tussen Jellyfin en Authentik (stap 37).
+Over HTTP gaan wel gevoelige gegevens: het wachtwoord bij een Authentik-login, de sessiecookie van Authentik, en sinds stap 37 de OIDC-codes en tokens tussen Jellyfin en Authentik.
 
 ## Beslissing
 

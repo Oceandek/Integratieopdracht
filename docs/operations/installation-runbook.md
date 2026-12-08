@@ -324,6 +324,10 @@ Vanaf edge01: `for p in 9000 8096 8080 8081; do curl -s -o /dev/null -w "$p %{ht
 
 **Na de eerste start:** Authentik staat op `/setup`. Wie die pagina als eerste opent, kiest het wachtwoord van `akadmin`. Doe de initial setup (stap 35) voor Traefik de route `auth.pixelpeak.test` opent (stap 32).
 
+### Jellyfin en de SSO-plugin (stap 33 en 37)
+
+De instellingen staan in [`media01/README.md`](../../media01/README.md): de setup-wizard, *Known proxies* = `10.20.27.151` ([Jellyfin](../../media01/README.md#jellyfin)), het noodaccount `pp-breakglass`, en de SSO-plugin 4.0.0.4 met *Disable OpenID HTTPS Discovery* en de loginknop ([SSO-plugin en OIDC](../../media01/README.md#sso-plugin-en-oidc-stap-37)). Zet daarna de triggers van de geplande taak *Update Plugins* uit (Dashboard → Scheduled Tasks, issue #137), zodat de vastgezette plugin niet vanzelf bijwerkt. De provider in Authentik staat in §11.
+
 ## 9. Traefik (stap 32)
 
 Voorwaarden: CoreDNS draait op edge01 en `/opt/pixelpeak/edge01/.env` bevat `EDGE_TS_IP` (sectie 6); de media01-stack draait (sectie 8); de initial setup van Authentik is gedaan (sectie 11), anders opent Traefik `/setup` voor iedereen. Uitleg van de config: `docs/access/reverse-proxy.md`.

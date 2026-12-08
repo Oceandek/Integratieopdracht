@@ -71,7 +71,7 @@ Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de to
 
 | Bestand | Inhoud |
 |---|---|
-| [Acceptatietests](docs/testing/acceptance-tests.md) | de 28 tests met testtoestellen, identiteiten, resultaat en bewijs |
+| [Acceptatietests](docs/testing/acceptance-tests.md) | de 28 verplichte tests plus `CI-01` (uitbreiding), met testtoestellen, identiteiten, resultaat en bewijs |
 | [Bewijs](docs/testing/evidence/) | de screenshots bij de tests |
 | [Risicoregister](docs/testing/risk-register.md) | risico's, maatregelen en restrisico's |
 
