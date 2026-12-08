@@ -65,10 +65,19 @@ Geen enkele drempel werd geraakt: de host hield altijd ruim 1 GiB RAM beschikbaa
 
 | Container | CPU | RAM | Reden |
 |---|---:|---:|---|
-| Minecraft | 1,5 | 2,5 GB (heap ≤ 2 GB) | p6.11 |
-| Jellyfin | 1,5 | 2 GB | p6.2 |
-| wereldkaart (web) | 0,25 | 256 MB | p6.10 |
-| kaartrenderer (eenmalig) | 1 | 1 GB | p6.10 |
+| CoreDNS (edge01) | 0,25 | 128 MB | klein en voorspelbaar |
+| Traefik (edge01) | 0,5 | 256 MB | één proxy voor alle webdiensten |
+| PostgreSQL (media01) | - | 512 MB | alleen Authentik |
+| Authentik-server (media01) | - | 1,2 GB | p6.2 |
+| Authentik-worker (media01) | - | 1 GB | p6.2 |
+| Jellyfin (media01) | 1,5 | 2 GB | p6.2 |
+| adminapp (media01) | - | 64 MB | klein Python-script (`app.py`) |
+| uitnodigingspagina (media01) | - | 64 MB | statische pagina (nginx) |
+| Minecraft (game01) | 1,5 | 2,5 GB (heap ≤ 2 GB) | p6.11 |
+| wereldkaart, web (game01) | 0,25 | 256 MB | p6.10 |
+| kaartrenderer (game01, eenmalig; geen container maar een `systemd-run`-scope in `render.sh`) | 1 | 1 GB | p6.10 |
+
+De waarden komen uit `mem_limit` en `cpus` in de drie `compose.yml`-bestanden. Een `-` betekent: geen CPU-limiet.
 
 ## Snapshots
 

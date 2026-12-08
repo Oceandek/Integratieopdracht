@@ -6,7 +6,7 @@
 |---|---|
 | Tailnet | `pixelpeak-groep6.org.github`: een aparte tailnet voor dit project, gekoppeld aan de GitHub-organisatie `pixelpeak-groep6` |
 | Beheerder | Ocean (S1), GitHub-account `Oceandek` |
-| Reservebeheerder | Nicolas (S2), GitHub-account `nicolashongerloot`, heeft de rol *Admin* sinds 16/11/2026 (stap 21) |
+| Reservebeheerder | Nicolas (S2), GitHub-account `nicolashongerloot`, heeft de rol *Admin* sinds 16/11/2026 15:22 (configuratielog van Tailscale: *Update role for user*, door Ocean) |
 | Leden | alleen de twee studenten, elk met een **eigen** GitHub-identiteit. Geen gedeelde accounts of inloggegevens (p6.4) |
 | Toegang tot de tailnet | via lidmaatschap van de GitHub-organisatie `pixelpeak-groep6`; Ocean beheert dat lidmaatschap |
 
