@@ -40,9 +40,11 @@ jobs:
       - name: nftables-syntax (nft -c, laadt niets)
         if: ${{ !cancelled() }}   # ook als een vorige check rood is: alle fouten in een run
         run: |
+          fout=0
           for f in edge01/nftables.conf media01/nftables.conf game01/nftables.conf; do
-            sudo nft -c -f "$f" && echo "ok   [nft -c] $f"
+            if sudo nft -c -f "$f"; then echo "ok   [nft -c] $f"; else echo "FAIL [nft -c] $f"; fout=1; fi
           done
+          exit "$fout"   # rood als minstens een bestand faalt, niet alleen het laatste
 
       - name: Secretscan over de hele Git-geschiedenis (gitleaks, checksum gecontroleerd)
         if: ${{ !cancelled() }}

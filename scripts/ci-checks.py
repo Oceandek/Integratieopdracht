@@ -155,17 +155,54 @@ def check_nftables(gepubliceerd):
 
 
 # ---------------------------------------------------------------- 4. Traefik (p6.5, p6.9)
-def check_traefik(backend):
+TRAEFIK_EXT = {".yml", ".yaml", ".toml"}   # wat de file provider laadt (ook in submappen)
+
+
+def laad_dynamic():
+    """Alle dynamic config samenvoegen zoals Traefik ze laadt: elk .yml/.yaml/.toml-bestand in
+    dynamic/ en de submappen (providers.file.directory in traefik.yml)."""
     d = ROOT / "edge01/traefik/dynamic"
-    routers = yaml.safe_load((d / "routers.yml").read_text(encoding="utf-8"))["http"]
-    mws = yaml.safe_load((d / "middlewares.yml").read_text(encoding="utf-8"))["http"]["middlewares"]
-    services = routers.get("services", {})
-    strip = mws.get("strip-identity-headers", {}).get("headers", {}).get("customRequestHeaders", {})
+    http = {"routers": {}, "middlewares": {}, "services": {}}
+    waar = {}
+    geladen = []
+    for p in sorted(x for x in d.rglob("*") if x.is_file()):
+        rel = p.relative_to(ROOT).as_posix()
+        if p.suffix.lower() not in TRAEFIK_EXT:
+            continue                                   # Traefik negeert dit bestand ook
+        if p.suffix.lower() == ".toml":
+            fail("traefik", f"{rel}: TOML wordt niet gecontroleerd, gebruik YAML")
+            continue
+        try:
+            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            fail("traefik", f"{rel}: geen geldige YAML")
+            continue
+        geladen.append(rel)
+        for proto in ("tcp", "udp"):
+            if proto in data:
+                fail("traefik", f"{rel}: {proto}-routers gaan buiten de security headers en forward auth om (geen afspraak)")
+        for soort, items in ((data.get("http") or {}).items()):
+            if soort not in http:
+                continue
+            for naam, v in (items or {}).items():
+                if naam in http[soort]:
+                    fail("traefik", f"{rel}: {soort} '{naam}' staat ook in {waar[(soort, naam)]} (Traefik weigert dubbele namen)")
+                    continue
+                http[soort][naam] = v
+                waar[(soort, naam)] = rel
+    return http, geladen
+
+
+def check_traefik(backend):
+    http, geladen = laad_dynamic()
+    routers, mws, services = http["routers"], http["middlewares"], http["services"]
+    strip = (mws.get("strip-identity-headers") or {}).get("headers", {}).get("customRequestHeaders", {})
     for h in ("X-Authentik-Username", "X-Authentik-Groups"):
         if strip.get(h, None) != "":
             fail("traefik", f"strip-identity-headers verwijdert {h} niet")
-    for naam, r in routers.get("routers", {}).items():
-        m = r.get("middlewares", []) or []
+    for naam, r in routers.items():
+        r = r or {}
+        m = [x[:-5] if x.endswith("@file") else x for x in (r.get("middlewares") or [])]
         for x in m:
             if x not in mws:
                 fail("traefik", f"router {naam}: middleware '{x}' bestaat niet")
@@ -175,14 +212,14 @@ def check_traefik(backend):
             fail("traefik", f"router {naam}: geen forward auth (beschermde dienst)")
         if "authentik-forward" in m:
             i = m.index("authentik-forward")
-            if not m or m[0] != "strip-identity-headers":
+            if m[0] != "strip-identity-headers":
                 fail("traefik", f"router {naam}: strip-identity-headers moet eerst (IAM-02)")
             if not HEADER_MW & set(m[:i]):
                 fail("traefik", f"router {naam}: security headers moeten voor authentik-forward (fix #123)")
         if r.get("service") not in services:
             fail("traefik", f"router {naam}: service '{r.get('service')}' bestaat niet")
     for naam, s in services.items():
-        for srv in s.get("loadBalancer", {}).get("servers", []):
+        for srv in (s or {}).get("loadBalancer", {}).get("servers", []):
             m = re.fullmatch(r"http://([\d.]+):(\d+)/?", srv.get("url", ""))
             if not m or m.group(1) not in IP_TO_VM:
                 fail("traefik", f"service {naam}: url {srv.get('url')} is geen backend uit het IP-plan")
@@ -191,7 +228,7 @@ def check_traefik(backend):
             if poort not in backend.get(vm, set()):
                 fail("traefik", f"service {naam}: {vm}:{poort} staat niet in @backend_tcp van {vm} (firewall laat edge01 er niet door)")
     if not any(f.startswith("FAIL [traefik]") for f in fouten):
-        ok("traefik", "security headers op elke route, strip -> headers -> forward auth op admin en map, backends kloppen met nftables")
+        ok("traefik", f"{len(geladen)} bestanden in dynamic/: security headers op elke route, strip -> headers -> forward auth op admin en map, backends kloppen met nftables")
 
 
 bestanden = git_bestanden()

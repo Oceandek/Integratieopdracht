@@ -14,7 +14,7 @@ Bij elke pull request naar `main` en bij elke push op `main` controleert GitHub 
 | gitleaks | bekende secretformaten in de **hele** Git-geschiedenis, ook in een commit die later weer verwijderd is | p10, de handmatige scan van stap 51 | idem, ook in oudere commits |
 | compose | image zonder vaste tag of met `latest`; geen `mem_limit`; `privileged`; `docker.sock` gemount; `network_mode: host`; een gepubliceerde poort zonder vast IP | p6.2, p6.3, resource-budget | een backend die op `0.0.0.0` luistert |
 | nftables | chain `input` zonder `policy drop`; `flush ruleset`; een gepubliceerde backendpoort op media01 of game01 die niet in `@backend_tcp` staat; geen drop voor `@backend_tcp` vanaf iets anders dan edge01; syntaxfout (`nft -c`) | p6.3, ADR 0003, F04, F06 | een nieuwe backendpoort die rechtstreeks bereikbaar is |
-| traefik | een router zonder security headers; admin of map zonder `authentik-forward`; `strip-identity-headers` niet als eerste; security headers na de forward auth; een service die naar een poort wijst die de firewall edge01 niet laat bereiken | p6.5, p6.9, `IAM-02` | de volgorde van fix #123; een kaart die naar `8083` wijst (stap 47) |
+| traefik | gelezen zoals Traefik ze laadt: elk `.yml`/`.yaml`-bestand in `edge01/traefik/dynamic/`, ook in submappen. Faalt bij: een naam die in twee bestanden staat (router, middleware of service); een `tcp`- of `udp`-router (gaat buiten headers en forward auth om); een `.toml`-bestand (niet gecontroleerd); een router zonder security headers; admin of map zonder `authentik-forward`; `strip-identity-headers` niet als eerste; security headers na de forward auth; een service die naar een poort wijst die de firewall edge01 niet laat bereiken | p6.5, p6.9, `IAM-02` | de volgorde van fix #123; een kaart die naar `8083` wijst (stap 47); een nieuwe router in een apart bestand |
 
 ### Bewuste uitzonderingen
 
@@ -36,6 +36,7 @@ Elke uitzondering staat in `scripts/ci-checks.py` in een lijst, met de reden. Ee
 - `actions/checkout` vastgepind op een volledige commit-SHA, en de repo eist dat voor elke action (*Require actions to be pinned to a full-length commit SHA*).
 - `persist-credentials: false`: het token blijft niet achter in de checkout.
 - gitleaks als vaste versie, met de SHA-256 uit de releasebestanden gecontroleerd voor het draait. PyYAML en nftables komen uit de gesigneerde Ubuntu-repo.
+- Elke check draait, ook na een rode stap (`if: !cancelled()`), en `nft -c` controleert de drie bestanden apart: de stap is rood als er minstens een faalt.
 - `timeout-minutes: 5`: een vastgelopen run kost geen minuten.
 
 ## Beperkingen
