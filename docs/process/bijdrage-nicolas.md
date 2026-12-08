@@ -20,4 +20,18 @@ Rol: platform, applicaties en identity (Traefik, Authentik, Jellyfin, adminapp, 
 
 ## Reflectie
 
-_In te vullen in week 11: wat ging goed, wat zou ik anders doen, wat moet in productie beter._
+**Wat ging goed**
+
+- Ik testte eerst lokaal in Docker op mijn laptop, voor iets op een VM kwam: de stack van media01 (stap 15), de Traefik-config (stap 30) en Authentik met forward auth (voortest). Zo vond ik fouten voor ze op de VM's stonden: poort 9000 bezet door Portainer, de warning over `aliasHeadersStrategy` (spoofing van identity-headers), superuser op alle groepen, het trusted proxy CIDR en een hergebruikte TOTP-code.
+- Ik testte fail-closed in twee aparte uitvallen en kon het verschil uitleggen (stap 39 en 44, `FAIL-01`). Valt Authentik zelf uit, dan geven admin en kaart `500` en `auth.` `502`; valt alleen de outpost weg, dan geven admin en kaart `404`, maar werken Authentik en de Jellyfin-SSO nog. In beide gevallen speelde een bestaande Jellyfin-sessie door en bleef `join.` `200`. Er ging nergens iets open.
+- De fix van #123 (security headers op de `302` van de forward auth) hield ik klein en apart: een eigen branch en PR met alleen de code, eerst met akkoord van Ocean op edge01 uitgerold vanaf de fix-branch, getest op beide entrypoints, daarna `IAM-01`, `IAM-02`, `MAP-01`, `MAP-03` en `PRX-01` opnieuw, en na de merge van #124 een `pp-deploy main`, zodat de fix vanaf main draait. De documentatie kwam in de PR van stap 46.
+
+**Wat ik anders zou doen**
+
+- Mijn testsessies scheiden. Meerdere keren was een test ongeldig omdat browservensters een sessie deelden: de eerste poging van `IAM-03`/`IAM-04` (stap 36), de groepsgoedkeuring van `t-pending` in stap 38 (de test liep als `t-media`, dus opnieuw) en de Jellyfin-login in stap 44 (eerst als `t-it` geweigerd). Edge InPrivate-vensters delen hun sessie zolang er een open is. Ik zou voortaan per testidentiteit een eigen browserprofiel gebruiken, of eerst alle vensters sluiten en dan controleren als wie ik ingelogd ben.
+
+**Wat in productie beter moet**
+
+- TLS met een interne CA (ADR 0007, R10). Nu gaan cookies, tokens en de OIDC-backchannel tussen media01 en edge01 onversleuteld over het lab; alleen het Tailscale-pad is versleuteld.
+- Volledige offboarding (R15). Een gebruiker deactiveren in Authentik stopt een bestaande Jellyfin-sessie niet: die leeft door tot het device weg is, en elke SSO-login maakt een nieuw device (stap 39). In productie moet de offboarding alle sessies en devices automatisch intrekken, niet met de hand in Jellyfin.
+- Authentik mag geen single point of failure zijn (R16). Nu is het één `server`-container op één VM: valt die uit, dan kan niemand nieuw inloggen (fail-closed, dus veilig, maar niet beschikbaar). In productie: een tweede instantie, en een back-up van de PostgreSQL-database met een hersteltest.
