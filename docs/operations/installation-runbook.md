@@ -2,6 +2,44 @@
 
 Reproduceerbare installatie per laag (p6.1 punt 9, p6.2). De secties per laag (VM-baseline, Docker, firewall, deployment, ...) worden per stap aangevuld.
 
+## 0. Proxmox: template en klonen (stap 9 en 10)
+
+Op de Proxmox-host (`10.20.27.6`), als root. Waarom één template met cloud-init: [ADR 0001](../architecture/decisions/0001-cloud-init-template.md). De gebruikte versie (datum en begin van de SHA-512) staat daar ook.
+
+```bash
+cd /root
+wget https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2
+wget -q https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS
+sha512sum -c SHA512SUMS --ignore-missing          # -> OK
+qm create 9000 --name debian13-tpl --ostype l26 --cpu host --cores 1 --memory 1024 --balloon 0 \
+  --net0 virtio,bridge=vmbr0 --scsihw virtio-scsi-single \
+  --serial0 socket --vga serial0 --agent enabled=1
+qm set 9000 --scsi0 local-zfs:0,import-from=/root/debian-13-genericcloud-amd64.qcow2,discard=on
+qm set 9000 --ide2 local-zfs:cloudinit --boot order=scsi0
+qm template 9000
+rm /root/debian-13-genericcloud-amd64.qcow2 /root/SHA512SUMS
+```
+
+Controle: `qm config 9000 | grep template` geeft `template: 1`.
+
+Daarna de drie VM's als volledige klonen (stap 10). Eerst de publieke sleutel van S1 naar de host (`scp ...\id_ed25519.pub root@10.20.27.6:/root/s1.pub`):
+
+```bash
+mkvm () {  # id naam cores ram_mb disk ip
+  qm clone 9000 $1 --name $2 --full
+  qm set $1 --cores $3 --memory $4 --balloon 0 --onboot 1 \
+    --ipconfig0 ip=$6/16,gw=10.20.0.1 --nameserver 10.20.0.1 \
+    --ciuser ocean --sshkeys /root/s1.pub
+  qm resize $1 scsi0 $5
+  qm start $1
+}
+mkvm 101 edge01  1 1536 8G  10.20.27.151
+mkvm 102 media01 2 5632 24G 10.20.27.152
+mkvm 103 game01  2 3584 12G 10.20.27.153
+```
+
+Controle: `qm list` toont 101-103 als `running`, `ping` naar `.151`-`.153` antwoordt (wacht na `qm start` tot de eerste boot klaar is), en `ssh edge01 hostname` geeft `edge01`. De waarden staan in [`proxmox/vm-inventory.md`](../../proxmox/vm-inventory.md) en passen in het [resourcebudget](../architecture/resource-budget.md).
+
 ## 1. VM-baseline (stap 11)
 
 Voor elke VM, na het klonen (stap 10). Het script `scripts/vm-baseline.sh` maakt de drie VM's gelijk (p6.1):
@@ -103,14 +141,16 @@ Op GitHub: repo → Settings → Deploy keys → Add, met titel `deploy-<vm>` en
 
 ### Clonen (`scripts/pp-clone.sh`, eenmalig per VM)
 
-Git praat met GitHub via SSH over **poort 443** (`ssh.github.com`). Vanaf edge01 gaf poort 22 naar GitHub na een paar verbindingen een timeout; poort 443 bleef werken. De host key van GitHub wordt alleen aanvaard als de fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` is (docs.github.com, "GitHub's SSH key fingerprints"). Het script doet:
+Git praat met GitHub via SSH over **poort 443** (`ssh.github.com`). Vanaf edge01 gaf poort 22 naar GitHub na een paar verbindingen een timeout; poort 443 bleef werken. Uitvoeren: vanaf de laptop `scp scripts/pp-clone.sh <vm>:/tmp/`, dan op de VM `sudo bash /tmp/pp-clone.sh main`. Met een branch als argument checkt het script die branch uit en installeert het ook `pp-deploy`; zonder argument alleen de clone. De host key van GitHub wordt alleen aanvaard als de fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` is (docs.github.com, "GitHub's SSH key fingerprints"). Het script doet:
 
 ```bash
 ssh-keyscan -t ed25519 -p 443 ssh.github.com > /tmp/github.key   # fingerprint controleren met ssh-keygen -lf
 cat /tmp/github.key >> /root/.ssh/known_hosts
 printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  IdentityFile /root/.ssh/pixelpeak_deploy\n' > /root/.ssh/config
 git clone git@github.com:Oceandek/Integratieopdracht.git /opt/pixelpeak
+# alleen met een branch als argument (bv. main):
 install -m 755 /opt/pixelpeak/scripts/pp-deploy.sh /usr/local/bin/pp-deploy
+pp-deploy main
 ```
 
 ### Een branch testen vóór de merge (`pp-deploy`)
@@ -487,7 +527,7 @@ Uit `listeners/<vm>-eind.txt`, vergeleken met "voor" (stap 14) en de vorige "na"
 | alle | UDP 41641 | `0.0.0.0`, `[::]` | `tailscaled` | WireGuard van Tailscale | Tailscale-peers (versleuteld) |
 | alle | TCP willekeurig | eigen Tailscale-adres | `tailscaled` | peerAPI van Tailscale | geweigerd door de input-chain |
 | alle | TCP/UDP 53 | `127.0.0.53`, `127.0.0.54` | `systemd-resolved` | lokale DNS-stub | alleen loopback |
-| edge01 | TCP/UDP 53 | `10.20.27.151`, `100.126.61.51` | `coredns` | DNS `pixelpeak.test` (stap 25) | lab en tailnet (F02) |
+| edge01 | TCP/UDP 53 | `10.20.27.151`, `100.126.61.51` | `coredns` | DNS `pixelpeak.test` (stap 25) | lab (F01) en tailnet (F02) |
 | edge01 | TCP 80 | `10.20.27.151`, `100.126.61.51` | `docker-proxy` (Traefik) | enige webingang (stap 32) | lab (F01) en tailnet (F02) |
 | media01 | TCP 8080, 8081, 8096, 9000 | `10.20.27.152` | `docker-proxy` | adminapp, join, Jellyfin, Authentik | alleen edge01 (F03/F04) |
 | game01 | TCP 25565 | `0.0.0.0`, `[::]` | `docker-proxy` | Minecraft | lab (F07) en `group:minecraft` via Tailscale (F08) |

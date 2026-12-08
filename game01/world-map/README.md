@@ -38,7 +38,7 @@ systemd-run --scope -q -p CPUQuota=100% -p MemoryMax=1G \
 
 - Zone: blokken `-256` tot `256` in X en Z, rond spawn (één beperkte zone, p6.10).
 - Markering: een **PP** (PixelPeak) in diamantblokken (lichtblauw op de kaart), plat op de grond (de kaart is een bovenaanzicht), linkerbovenhoek bij **X -235, Z -217** (in de game met F3 en op de kaart met de muis op die hoek). Vlak bij het torentje van de persistentietest (`MC-01`) en de plek waar Nicolas op 27/11 joinde (`-225.5, 95, -213.5` in de serverlog).
-- Gebouwd in creative: `FastmOcean` (S1, beheerder) is op via `ops.json` in het volume, want RCON staat uit (change-log, 27/11/2026).
+- Gebouwd in creative: `<MC_S1>` (S1, beheerder) is op via `ops.json` in het volume, want RCON staat uit (change-log, 27/11/2026).
 
 ## Limieten (p6.10)
 

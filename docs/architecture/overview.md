@@ -1,7 +1,7 @@
 # Architectuuroverzicht
 
 Overzicht van de PixelPeak-omgeving: drie Debian-VM's (`edge01`, `media01`, `game01`) op één Proxmox-machine, met Tailscale, Traefik en Authentik (p5.1).
-De zones en verkeersstromen (F01-F18) staan in `docs/network/zones-access-matrix.md`, de IP's in `docs/network/ip-plan.md`.
+De zones en verkeersstromen (F01-F19) staan in `docs/network/zones-access-matrix.md`, de IP's in `docs/network/ip-plan.md`.
 
 ## Architectuurschema
 

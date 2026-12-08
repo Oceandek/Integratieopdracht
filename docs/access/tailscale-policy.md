@@ -108,14 +108,14 @@ Gemeten op 27/11/2026 (stap 29) zonder een pad af te dwingen: geen DERP-regio's 
 
 | # | Van → naar | NAT volgens `tailscale netcheck` | Pad volgens `tailscale ping` |
 |---|---|---|---|
-| 1 | laptop S1 (thuis, wifi achter de thuisrouter) → edge01 | laptop: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams` | 6 pings `via DERP(fra)`, geen direct pad |
-| 2 | edge01 (lab, achter de campus-NAT) → laptop S1 | edge01: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams`, home-DERP `fra`, geen peer relay | 4 pings `via DERP(ams)`, daarna `via x.x.x.x:41641` (direct) |
-| 3 | laptop S1 → edge01, meteen na meting 2 | idem 1 | `via x.x.x.x:41641` in 25 ms; `tailscale status`: `active; direct` (via DERP was het 42 ms) |
+| 1 | pc thuis S1 (`T-IT1`, node `ocean`, achter de thuisrouter) → edge01 | pc: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams` | 6 pings `via DERP(fra)`, geen direct pad |
+| 2 | edge01 (lab, achter de campus-NAT) → pc thuis S1 (node `ocean`) | edge01: UDP aan, `MappingVariesByDestIP: false`, geen portmapping, dichtste DERP `ams`, home-DERP `fra`, geen peer relay | 4 pings `via DERP(ams)`, daarna `via x.x.x.x:41641` (direct) |
+| 3 | pc thuis S1 → edge01, meteen na meting 2 | idem 1 | `via x.x.x.x:41641` in 25 ms; `tailscale status`: `active; direct` (via DERP was het 42 ms) |
 | 4 | laptop S2 (`T-PT`, campus op eduroam, NetBird uit) → game01, tijdens `VPN-02` | laptop S2: `UDP: false`, geen publiek adres gevonden, `MappingVariesByDestIP` en PortMapping leeg, dichtste DERP `ams`; game01: home-DERP `ams` | heel de speelsessie `relay "ams"` (`tailscale status` op game01), nooit direct |
 | 5 | laptop S2 (`T-PT`, thuis, NetBird uit) → game01, tijdens een Minecraft-sessie (01/12/2026 ± 18:30) | niet opnieuw gemeten (geen `netcheck`) | `tailscale status` op game01: `active; direct x.x.x.x:23873`, dus geen relay; `ss -uanp` op game01: `tailscaled` luistert op UDP `41641` (`UNCONN`) |
 
 ```text
-laptop> tailscale ping edge01                  (meting 1)
+T-IT1> tailscale ping edge01                  (meting 1)
 pong from edge01 (100.126.61.51) via DERP(fra) in 133ms
 pong from edge01 (100.126.61.51) via DERP(fra) in 46ms
 ...
@@ -131,9 +131,9 @@ pong from ocean (100.120.166.90) via DERP(ams) in 31ms
 pong from ocean (100.120.166.90) via DERP(ams) in 40ms
 pong from ocean (100.120.166.90) via x.x.x.x:41641 in 40ms
 
-laptop> tailscale ping edge01                  (meting 3)
+T-IT1> tailscale ping edge01                  (meting 3)
 pong from edge01 (100.126.61.51) via x.x.x.x:41641 in 25ms
-laptop> tailscale status
+T-IT1> tailscale status
 100.126.61.51   edge01  tagged-devices  linux    active; direct x.x.x.x:41641
 
 T-PT> tailscale netcheck                (meting 4, eduroam, door S2)
@@ -176,7 +176,7 @@ UNCONN 0 0      [::]:41641      [::]:*   users:(("tailscaled",pid=657,fd=19))
 | ISP | de buitenste IP's (thuis-IP, campus-IP of een DERP-server), het tijdstip en de hoeveelheid | de inhoud en de dienst |
 | Tailscale-coördinatie | wie we zijn (GitHub-login), onze devices en hun public keys, de endpoints (publieke IP's en poorten), wie online is, de policy | de inhoud van het verkeer: de private keys blijven op het toestel |
 | DERP-relay (`fra`, `ams`) | welke twee nodes (public keys) verkeer uitwisselen, de versleutelde WireGuard-pakketten, het tijdstip en de hoeveelheid | de inhoud |
-| bestemmingsdienst (game01, Minecraft) | het Tailscale-IP (`100.x`) van de speler, de Minecraft-naam, joins en leaves, wat de speler in het spel doet | het lokale IP, het publieke IP en de ISP van de speler |
+| bestemmingsdienst (game01, Minecraft) | de Minecraft-dienst: het Tailscale-IP (`100.x`) van de speler, de Minecraft-naam, joins en leaves, wat de speler in het spel doet. De host game01 (`tailscaled`): bij een direct pad ook het publieke IP en de poort van de speler (meting 5) | het lokale IP van de speler; de Minecraft-dienst zelf ziet het publieke IP niet, alleen het `100.x`-adres |
 
 Gevolg voor het ontwerp: omdat de coördinatieserver de identiteit ziet, werkt elk lid met een eigen GitHub-account en niet met een gedeelde login (p6.4).
 

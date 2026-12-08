@@ -43,7 +43,7 @@ Docker zelf opent geen poort zolang er geen container met `ports:` draait.
 | edge01 | erbij: TCP/UDP 53 op `10.20.27.151` en op `100.126.61.51` (`coredns`) | CoreDNS van stap 25, met `network_mode: host` op precies die twee adressen; niet op `0.0.0.0` |
 | edge01, game01 | weg: TCP/UDP 5355 (LLMNR) | uitgezet in stap 14 |
 
-Een luisterende poort is nog niet bereikbaar: de firewall beslist wie erbij mag. Op edge01 laat de input-chain poort 53 alleen toe op `eth0` en `tailscale0` (F02), en SSH alleen vanaf `10.21.2.100` (F11). De peerAPI van Tailscale (willekeurige TCP-poort op het Tailscale-adres) luistert wel, maar wordt door de input-chain geweigerd; Tailscale werkt zonder.
+Een luisterende poort is nog niet bereikbaar: de firewall beslist wie erbij mag. Op edge01 laat de input-chain poort 53 alleen toe op `eth0` (F01) en `tailscale0` (F02), en SSH alleen vanaf `10.21.2.100` (F11). De peerAPI van Tailscale (willekeurige TCP-poort op het Tailscale-adres) luistert wel, maar wordt door de input-chain geweigerd; Tailscale werkt zonder.
 
 ## Eind (03/12/2026, stap 45)
 
