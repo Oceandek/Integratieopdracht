@@ -1,0 +1,7 @@
+# CI-01: bewuste fout, extra bestand dat Traefik ook laadt
+http:
+  routers:
+    ci-test:
+      rule: Host(`ci-test.pixelpeak.lan`)
+      entryPoints: [web]
+      service: jellyfin
