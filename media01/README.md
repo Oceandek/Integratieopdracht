@@ -57,6 +57,7 @@ Gebruikers loggen in via Authentik (OpenID Connect) met de knop *Aanmelden met P
 | Instelling | Waarde | Waarom |
 |---|---|---|
 | Plugin | *SSO Authentication* (`9p4/jellyfin-plugin-sso`) **4.0.0.4** | laatste release, `targetAbi 10.11`; vastgezet (charter, beslissing 5) |
+| Automatisch bijwerken | uit: de geplande taak *Update Plugins* heeft geen triggers (sinds 08/12, issue #137) | de plugin staat in zijn `meta.json` op `"autoUpdate": true` (de interface toont daar geen schakelaar). Met de standaardtriggers (*bij opstarten*, *elke 24 uur*) installeert Jellyfin een nieuwe release dan zelf, en is de versie niet meer vast. Bijwerken gebeurt dus alleen met de hand, na een test; start de taak niet met de hand (R19) |
 | Repository | `https://raw.githubusercontent.com/9p4/jellyfin-plugin-sso/manifest-release/manifest.json` (naam `SSO`) | officiële manifest van de plugin |
 | Name of OID Provider | `authentik` | bepaalt de paden `/sso/OID/start/authentik` en `/sso/OID/redirect/authentik` (moet gelijk zijn aan de redirect URI in Authentik) |
 | OID Endpoint | `http://auth.pixelpeak.test/application/o/jellyfin/` | de issuer van de provider; de container bereikt die naam via edge01 |
