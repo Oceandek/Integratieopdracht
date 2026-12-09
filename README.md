@@ -21,6 +21,8 @@ Groepsblok: `10.20.27.150` - `10.20.27.159`, labnetwerk `10.20.0.0/16`.
 
 Lees de repo in deze volgorde: eerst wat er draait, dan hoe het netwerk en de toegang werken, dan hoe je het installeert en test, en tot slot hoe het tot stand kwam. De opdracht zelf staat in [`opdracht/`](opdracht/ch11-enterprise-integratieopdracht-student.md). Taken, fouten en beslissingen staan in GitHub Issues en op het projectbord.
 
+**Stappenplan en stapnummers.** In het procesdossier, de testmatrix, de ADR's en de bijdragenota's verwijzen we naar "stap N" en "het stappenplan". Dat is onze eigen planning: we hebben de opdracht (de weekmijlpalen van §8 en de eisen van §5 tot §7) bij de start opgedeeld in 53 stappen over 12 weken, met per stap wie het doet, welke tests erbij horen en wanneer ze klaar moet zijn. De planning zelf staat buiten de repo; het spoor in GitHub is het issue per stap (titel `Stap N: ...`, met milestone per week) en de rij **Stap N** in het procesdossier, die beschrijft wat we in die stap echt deden. "Afwijking van het stappenplan" betekent: anders gedaan dan we zelf gepland hadden, met de reden erbij.
+
 ### 1. Architectuur
 
 | Bestand | Inhoud |
@@ -97,7 +99,7 @@ Elke laag beantwoordt een andere vraag: **kan je verbinden?** (Tailscale en nfta
 
 - De **uitnodigingspagina** is publiek en zonder login, want een kandidaat heeft nog geen account. Ze bevat geen geheimen en geeft geen rechten; de backend aanvaardt alleen Traefik.
 - **Jellyfin** heeft lab of VPN, Traefik, OIDC en de groep `pp-media-users` nodig: netwerktoegang alleen is geen toestemming.
-- De **wereldkaart** heeft zelf geen login, dus Traefik vraagt Authentik via forward auth, en alleen `pp-map-viewers` ziet ze.
+- De **wereldkaart** heeft zelf geen login, dus Traefik vraagt Authentik via forward auth, en alleen `pp-map-viewers` ziet ze (plus `pp-it-admins`, die de kaartdienst beheert: ADR 0008).
 - **Minecraft** is geen HTTP: de controle zit in de Tailscale-policy (`group:minecraft`) en in de whitelist van de server.
 
 Zo geeft registratie alleen `pending`, VPN alleen DNS en Traefik, Traefik zelf niets, en een login zonder de juiste groep niets. Het volledige antwoord staat aan het einde van het [procesdossier](docs/process/procesdossier.md#slotvraag-p15).

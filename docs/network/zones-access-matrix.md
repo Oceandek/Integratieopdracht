@@ -30,7 +30,7 @@ Alles wat niet expliciet toegelaten is, wordt geweigerd: **deny by omission** (p
 | F09 | tailnetlid zonder Minecraft-groep | game01 (Tailscale-IP) | TCP/25565 | deny | media-only gebruikers krijgen geen Minecraft | Tailscale-policy (deny by omission) | `VPN-03`, `MC-02` |
 | F10 | iedereen | game01 | TCP/25575 | deny | RCON is uitgeschakeld en de poort blijft dicht (p6.3) | Minecraft-config (`enable-rcon=false`) + nftables | `MC-02` |
 | F11 | IT-toestellen (bron-IP's uit stap 17) | edge01, media01, game01 | TCP/22 | allow | beheer met een SSH-sleutel, alleen voor de IT-rol (p6.1) | nftables + sshd (`AllowGroups sshadmins`) | `MGT-01` |
-| F12 | Guest, Staff, playtester | edge01, media01, game01 | TCP/22 | deny | geen beheertoegang voor gewone gebruikers (p6.1, p6.3) | nftables (lab), Tailscale-policy (tailnet) | `SEC-02`, `VPN-04` |
+| F12 | Guest, Staff, playtester | edge01, media01, game01 | TCP/22 | deny | geen beheertoegang voor gewone gebruikers (p6.1, p6.3) | nftables (lab); via het gedeelde NetBird-IP `10.21.2.100` komt TCP/22 wel door (R07) en weigert sshd (alleen sleutel, `AllowGroups sshadmins`); Tailscale-policy (tailnet) | `SEC-02`, `VPN-04` |
 | F13 | elk tailnetlid | media01, game01 (Tailscale-IP) | alles behalve TCP/25565 op game01 | deny | lid zijn van de tailnet geeft geen toegang tot alle nodes of poorten (p6.3) | Tailscale-policy (deny by omission) | `VPN-04`, `MC-02` |
 | F14 | Authentik server en worker (media01) | PostgreSQL (media01) | TCP/5432 op het Docker-netwerk `db` | allow | Authentik is de enige gebruiker van de database (p5.3, p6.3) | Docker-netwerk `db` met `internal: true`, alleen Authentik en PostgreSQL zijn lid | `PRX-03` |
 | F15 | iedereen (lab, tailnet, andere containers) | PostgreSQL | TCP/5432 | deny | de databasepoort wordt niet op de VM gepubliceerd (p5.3) | geen `ports:` voor PostgreSQL in `media01/compose.yml` | `PRX-03` |
@@ -70,7 +70,7 @@ Mijlpaal week 4 (p6.1, p6.3). Beheer is alleen voor de IT-rol: Ocean (S1) en Nic
 | Proxmox | de host en de GUI (8006) worden beheerd door de docent; wij gebruiken alleen onze VM's en hun console | Proxmox-login van de docent (F18), risico in het risicoregister |
 | Break-glass | geraakt SSH niet meer binnen (bv. een fout in de firewall): console van de VM in de Proxmox-GUI, inloggen met het lokale wachtwoord, `sudo nft delete table inet hostfw`. Bij het activeren van de firewall gebruiken we een timer die de tabel na 3 minuten zelf verwijdert (ADR 0003) | Proxmox-console |
 
-**Wat niet:** geen Tailscale SSH en geen SSH via de tailnet (ADR 0004), geen SSH met een wachtwoord of als root, geen gedeelde accounts of sleutels, geen beheer vanaf een Guest- of Staff-toestel.
+**Wat niet:** geen Tailscale SSH en geen SSH via de tailnet (ADR 0004), geen SSH met een wachtwoord of als root, geen gedeelde accounts of sleutels, geen beheer vanaf een Guest- of Staff-toestel (via het gedeelde NetBird-IP bereikt zo'n toestel poort 22 wel, maar sshd weigert: R07, `VPN-04`).
 
 ## Loggingafspraken
 
