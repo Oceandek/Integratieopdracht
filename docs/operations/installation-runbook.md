@@ -1,6 +1,6 @@
 # Installatierunbook
 
-Reproduceerbare installatie per laag (p6.1 punt 9, p6.2). De secties per laag (VM-baseline, Docker, firewall, deployment, ...) worden per stap aangevuld.
+Reproduceerbare installatie per laag (p6.1 punt 9, p6.2). De secties 0 tot 12 bouwen samen de volledige omgeving opnieuw op, laag per laag (Proxmox, VM-baseline, Docker, firewall, Tailscale, DNS, diensten, deployment en herstartcontrole).
 
 ## 0. Proxmox: template en klonen (stap 9 en 10)
 

@@ -6,7 +6,7 @@
 |---|---:|---:|
 | CPU | 5 cores | 5 |
 | RAM | 14 GiB (= 15 GB), geen swap | 15 GB |
-| Opslag `local-zfs` | 67,1 GiB vrij (pool 72 GB) | 75 GB, waarvan minstens 15 GB vrij blijft |
+| Opslag `local-zfs` | 67,1 GiB vrij (pool 72 GiB) | 75 GB, waarvan minstens 15 GB vrij blijft |
 
 ## Budget per VM
 
@@ -39,7 +39,7 @@
 
 - **Geen ballooning en geen geheugenovercommit** (p4.1). De host heeft geen swap: te veel geheugen toewijzen laat dan geen swap toe, maar laat processen of VM's crashen.
 - **ZFS-cache meegerekend.** ZFS gebruikt tot 1,3 GiB RAM van de host als cache. Daarom wijzen we niet meer dan 10,5 GiB aan VM's toe.
-- **Kleinere disks dan de maxima uit p5.1** (10 / 28 / 12 GiB). We rekenden met het slechtste geval: elke disk helemaal vol. Met de maxima en de template bleef er dan maar ± 14,1 GiB (15,1 GB) vrij: net de grens van 15 GB, en een tijdelijke snapshot kan daar nog van afsnoepen. Met 8 / 24 / 12 GiB blijft er ook in het slechtste geval ± 20 GiB vrij. Dat is ruim genoeg voor de diensten: edge01 draait alleen CoreDNS en Traefik, en media01 heeft maximaal 1 GB testmedia (p6.8). p5.1 noemt een *maximale* disk, dus kleiner mag.
+- **Disks onder of op de maxima uit p5.1** (10 / 28 / 12 GB; we lezen de GB uit de opdracht als de G van Proxmox, dus GiB): edge01 en media01 kleiner, game01 op het maximum. We rekenden met het slechtste geval: elke disk helemaal vol. Met de maxima en de template bleef er dan maar ± 14,1 GiB (15,1 GB) vrij: net de grens van 15 GB, en een tijdelijke snapshot kan daar nog van afsnoepen. Met 8 / 24 / 12 GiB blijft er ook in het slechtste geval ± 20 GiB vrij. Dat is ruim genoeg voor de diensten: edge01 draait alleen CoreDNS en Traefik, en media01 heeft maximaal 1 GB testmedia (p6.8). p5.1 noemt een *maximale* disk, dus kleiner mag.
 - **Correctie na de meting (stap 14, `PVE-01`).** In stap 6 namen we aan dat ZFS de volledige diskgrootte meteen reserveert. Dat klopt niet: `local-zfs` staat al op `sparse` (thin provisioning, ingesteld door de docent; `refreservation none` op elke disk). Een disk neemt dus alleen de ruimte die echt gebruikt wordt (samen 6,6 GiB). We houden toch de kleinere disks en rekenen verder met het slechtste geval, zodat er ook bij volle disks minstens 15 GB vrij blijft. We wijzigen niets aan de storage-instellingen van de host (p4.1).
 - **Meting bij de eindtests (stap 45, `PVE-01`).** Alles draait en wordt gebruikt (video en Minecraft tegelijk), en elke container blijft onder zijn limiet. De host had vóór een herstart van de VM's 12 GiB RAM in gebruik (2,4 GiB beschikbaar), erna 9,4 GiB: een herstarte VM heeft zijn geheugen nog niet aangeraakt, en zonder ballooning geeft een VM het nooit terug. Het gebruik groeit dus weer naar de 10,5 GiB van de VM's plus de ZFS-cache, zoals hierboven berekend; swap was er nooit nodig. De disks samen gingen van 6,6 GiB (20/11) naar 13,8 GiB, vooral media01 (images, Authentik, testfilm); er blijft 53,2 GiB vrij, ruim boven 15 GB.
 

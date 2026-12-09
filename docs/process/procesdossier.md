@@ -144,7 +144,7 @@ De belangrijkste echte problemen en mislukte pogingen uit de lagen hierboven, me
 
 ## Bronnen
 
-Wat we uit de workshops of documentatie hergebruiken, vermelden we hier: wat we overnamen, wat we aanpasten aan onze architectuur en met welke test we het opnieuw controleerden. De kolommen vullen we aan zodra we iets hergebruiken.
+Wat we uit de workshops of documentatie hergebruiken, vermelden we hier: wat we overnamen, wat we aanpasten aan onze architectuur en met welke test we het opnieuw controleerden. Per bron: wat we overnamen, wat we aanpasten en met welke test we het opnieuw controleerden.
 
 | Bron | Wat hergebruikt | Wat aangepast aan onze architectuur | Hertest (test-ID) |
 |---|---|---|---|
