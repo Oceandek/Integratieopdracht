@@ -117,6 +117,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./join-page:/usr/share/nginx/html:ro
+      - ./join-nginx/server-tokens.conf:/etc/nginx/conf.d/server-tokens.conf:ro   # versie niet in de Server-header (#78)
     ports:
       - "10.20.27.152:8081:80"
     networks: [apps]

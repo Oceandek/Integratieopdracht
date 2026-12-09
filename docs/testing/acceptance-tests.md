@@ -69,6 +69,7 @@ In de matrix staan de Tailscale-logins als placeholder (`<S1_LOGIN>`, `<S2_LOGIN
 | `PRX-03` | negatief | S1 | 03/12/2026 | Ocean | idem `PRX-02`; `ocean` op media01 | eindtoestand; F04, F06, F15 | 5432, 8081, 9000 en 8080 op `.152`, 8082 op `.153`, 8080 op `.151`, vanaf T-LAB, het labpad en Tailscale; op media01 `sudo ss -tlnp \| grep 5432` | alles dicht; 5432 luistert niet op de VM | T-LAB alles `dicht`; labpad en Tailscale alles `False`; media01: geen 5432 (alleen `10.20.27.152` op 8080, 8081, 8096, 9000) | PASS | uitvoer hieronder (eindtests S1, 03/12); [listeners/media01-eind.txt](../operations/listeners/media01-eind.txt) | #112 |
 | `PRX-03` | negatief | S1 | 04/12/2026 | Ocean | `ocean` op media01 (via NetBird) | eindtoestand; F14 en F15; netwerk `db` met `internal: true` in `media01/compose.yml` | `docker network inspect` van de 3 Compose-netwerken; vanuit `jellyfin` (bash `/dev/tcp`), `adminapp` en `worker` (Python `socket`) een verbinding naar het IP van PostgreSQL op 5432 | alleen de Authentik-containers bereiken PostgreSQL; `db` is internal | `db`: internal, leden `worker`, `server`, `postgresql`; `apps` (`jellyfin`, `adminapp`, `join`) en `authentik` (`server`, `worker`) zonder PostgreSQL; `jellyfin` en `adminapp` `DICHT`, `worker` `OPEN` | PASS | uitvoer hieronder (aanvullende metingen S1, 04/12) | #121 |
 | `WEB-01` | positief | S2 | 27/11/2026 | Ocean (labzijde), Nicolas (Tailscale) | `T-LAB` (Proxmox-shell, labnet zonder Tailscale, geen login); `T-PT` via Tailscale (`100.118.113.78`) | Traefik draait op edge01 (stap 32), join-pagina op media01 (stap 31); publieke buitenzijde = labnet `10.20.0.0/16` (charter, beslissing 7) | `T-LAB`: `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.151/`; `T-PT`: `curl.exe -sI` naar `join.pixelpeak.test` via Split DNS en via `--resolve` op `100.126.61.51` | join-pagina zonder login, `200`, vanaf de labzijde en via Tailscale | `T-LAB` (10:06:57): `200 OK`, `text/html`, `nosniff`, `X-Frame-Options: DENY`; `T-PT` (09:56): `200` via `100.126.61.51`, ook via Split DNS; in de accesslog entrypoint `tailnet`. Observatie: header `Server: nginx/1.30.6` toont de versie | PASS | uitvoer hieronder (WEB-01, 27/11); screenshot `T-LAB`: [evidence/WEB-01-tlab.png](evidence/WEB-01-tlab.png) | #71 |
+| `WEB-01` | positief | S2 | 09/12/2026 | Nicolas | `T-PT` met Tailscale aan (`100.118.113.78`), geen login; `nicolas` op edge01 (labzijde: entrypoint `lab` op `10.20.27.151`) en op media01 | herhaling na de fix van #78: `server_tokens off;` in de join-container (`380714d`); media01 via `sudo pp-deploy s2/audit-s1-en-issue-78` + `sudo docker compose up -d join` om 17:36:07 (akkoord Ocean); op 27/11 toonde de header `Server: nginx/1.30.6` | 17:34:59 (voor de deploy) en 17:38:54 (erna) op `T-PT`: `curl.exe -sI http://join.pixelpeak.test/` (Split DNS); 17:39:25 op edge01: `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.151/`; accesslog met `jq`; `docker compose ps join` en `nginx -T` op media01 | join-pagina zonder login `200` via het lab en via Tailscale, met de security headers, en `Server: nginx` **zonder** versie | voor: `200`, `Server: nginx/1.30.6`. Na: lab en tailnet `200`, `Server: nginx` zonder versie, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`; zelfde pagina (`Content-Length: 2722`, zelfde `Etag`). Log: `join@file` op `tailnet` (`100.118.113.78`) en `lab` (`10.20.27.151`), telkens `200`. media01: `join` *healthy*, `nginx -T` bevat `server_tokens off;` | PASS | [evidence/WEB-01-voor-78.png](evidence/WEB-01-voor-78.png), [evidence/WEB-01-na-78.png](evidence/WEB-01-na-78.png); uitvoer hieronder (WEB-01, 09/12) | #78 |
 | `WEB-02` | segmentatie | S1 | 27/11 en 29/11/2026 | Ocean | `T-IT1` via NetBird (labpad, 27/11) en via Tailscale (`<S1_LOGIN>`, 29/11); `T-LAB` (Proxmox-shell); `ocean` op edge01 en media01 | join-pagina (nginx) draait op media01 (stap 31); F03/F04 | `docker ps` op media01; vanaf edge01 `curl` naar `10.20.27.152:8081`; vanaf laptop en T-LAB naar `10.20.27.152:8081`, laptop ook naar `100.99.233.108:8081` | de join-pagina draait op media01; alleen edge01 bereikt poort 8081 | `pixelpeak-media-join-1 10.20.27.152:8081->80/tcp`; edge01 `200`; laptop lab en Tailscale `False`, T-LAB `timeout`. Via Traefik wel bereikbaar zonder login (`WEB-01`) | PASS | uitvoer hieronder (PRX-02, PRX-03, WEB-02, 27/11 en 29/11); screenshots buiten de repo | #79 |
 | `WEB-02` | segmentatie | S1 | 03/12/2026 | Ocean | `ocean` op media01 en edge01; `T-LAB`; `T-IT1` (labpad en Tailscale) | eindtoestand; F03/F04 | `sudo docker compose ps join` op media01; vanaf edge01 `curl` naar `10.20.27.152:8081`; vanaf T-LAB, het labpad en Tailscale naar 8081 | join-container draait; edge01 `200`; verder dicht | `pixelpeak-media-join-1` Up (healthy), `10.20.27.152:8081->80/tcp`; edge01 `200`; T-LAB `dicht`, labpad en Tailscale `False` | PASS | uitvoer hieronder (eindtests S1, 03/12) | #112 |
 | `JEL-01` | positief | S2 | 01/12 en 02/12/2026 | Nicolas | `t-media` op `T-PT` via Tailscale (Remote Address `100.126.61.51` = edge01 op de tailnet), Chrome-incognito | application en provider `Jellyfin` (OIDC, Confidential, Strict redirect URI, stap 37); `t-media` in `pp-media-users` | privévenster → `http://jellyfin.pixelpeak.test/` → *Aanmelden met PixelPeak SSO* → login als `t-media` → film afspelen. Daarna (02/12): F12 Network tijdens de login, Traefik-log op edge01, SSO, logout in Jellyfin en in Authentik, strikte redirect URI | login via `auth.`, terug in Jellyfin, de film speelt met *Direct playing*; `authorize` gevolgd door de terugkeer met `code`; een backchannel-request van `10.20.27.152`; geen tweede wachtwoord; met een foute redirect URI weigert Authentik | 01/12 19:08: *The Brementown Musicians* speelt, *Direct afspelen*, mp4 H264/AAC, WebSocket `101`. Code flow: `authorize` → `302` naar de consent-flow, daarna `/sso/OID/redirect/authentik?code=...` → `200` (15:08:18). Backchannel: 5 requests van `10.20.27.152` via router `authentik@file` (15:08:16-15:08:18). SSO zonder wachtwoord. Logout: na Jellyfin meteen terug binnen (15:21), na Authentik opnieuw login (15:22), maar een open Jellyfin-sessie blijft (geen single logout). Strikte redirect: "Redirect URI Error" (15:52), teruggezet, SSO OK (15:54). Details hieronder. Afwijking: de code komt uit de consent-flow, niet rechtstreeks uit `authorize`. | PASS | [evidence/JEL-01-directplay.png](evidence/JEL-01-directplay.png), [evidence/JEL-01-codeflow-redirect.png](evidence/JEL-01-codeflow-redirect.png) (`code` afgedekt), [evidence/JEL-01-backchannel.png](evidence/JEL-01-backchannel.png), [evidence/JEL-01-redirect-fout.png](evidence/JEL-01-redirect-fout.png) | #105 |
@@ -737,3 +738,53 @@ edge01$ ... | grep 'ERR' | head -1 | cat -v | cut -c1-60
 - **IAM-02 en MAP-03:** de volgorde verandert niets aan het strippen: `strip-identity-headers` blijft de eerste middleware, en `security-headers` zet alleen antwoordheaders. Zonder login volgt altijd de login, met login beslist de policy (`pp-allow-map` `false` voor `t-player`).
 - **`watch: true`:** werkt. Traefik pikte de wijziging op zonder herstart; de meting van 14:55:32 was ± 35 s na de deploy. Maar om 13:54:56 UTC meldde Traefik voor **alle** routers dat de middlewares niet bestonden, ook `security-headers-jellyfin`, die niet veranderde; om 13:54:58 was de config weer volledig (de WRN-regels verwijzen naar `authentik-forward@file`). Hypothese, niet bewezen: `pp-deploy` (git) schrijft de bestanden na elkaar en Traefik las `dynamic/` net toen `middlewares.yml` vervangen werd. Gevolg: bij een deploy van `dynamic/` ± 2 s zonder geldige routes. Aanvaard (geplande wijziging); in de runbook.
 - **Logcontrole uit de runbook faalde:** `grep -E ' (ERR|WRN) '` gaf `0`, terwijl er 10 `ERR`- en 2 `WRN`-regels waren. Traefik kleurt het logniveau (`cat -v` toont `^[[31mERR^[[0m`), zodat er geen spatie naast `ERR` staat. Nieuw commando zonder spaties: `grep -E 'ERR|WRN'`. De `WRN` over `maxResponseBodySize` komt bij elke herlaadbeurt voor `authentik-forward`; het antwoord komt van onze eigen outpost.
+
+### WEB-01 na fix #78: nginx-versie verborgen (09/12/2026, Nicolas, `T-PT`, edge01 en media01)
+
+Tijden lokaal (CET); de VM's, de `Date`-header en de Traefik-log tonen UTC (een uur vroeger).
+
+```text
+T-PT> curl.exe -sI http://join.pixelpeak.test/          VOOR (16:34:59 UTC = 17:34:59), via Tailscale
+HTTP/1.1 200 OK
+Server: nginx/1.30.6
+X-Content-Type-Options: nosniff | X-Frame-Options: DENY | Referrer-Policy: strict-origin-when-cross-origin
+
+media01$ sudo pp-deploy s2/audit-s1-en-issue-78
+Nu op: s2/audit-s1-en-issue-78 @ 380714d fix(media01): nginx-versie niet in de Server-header van de join-pagina (#78)
+media01$ date && sudo docker compose up -d join
+Wed Dec  9 16:36:07 UTC 2026
+ ✔ Container pixelpeak-media-join-1 Started              (alleen join)
+media01$ sudo docker compose exec join nginx -T 2>/dev/null | grep -n server_tokens
+187:server_tokens off;
+media01$ sudo docker compose ps join                    (± 2 min later)
+pixelpeak-media-join-1   nginx:1.30.6-alpine   Up 2 minutes (healthy)   10.20.27.152:8081->80/tcp
+
+T-PT> curl.exe -sI http://join.pixelpeak.test/          NA (16:38:54 UTC = 17:38:54), via Tailscale
+HTTP/1.1 200 OK
+Content-Length: 2722
+Etag: "6b00c348-aa2"
+Referrer-Policy: strict-origin-when-cross-origin
+Server: nginx
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-Xss-Protection: 1; mode=block
+
+edge01$ curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.151/    NA (16:39:25 UTC = 17:39:25), entrypoint lab
+HTTP/1.1 200 OK
+Content-Length: 2722
+Etag: "6b00c348-aa2"
+Referrer-Policy: strict-origin-when-cross-origin
+Server: nginx
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-Xss-Protection: 1; mode=block
+
+edge01$ sudo docker compose logs traefik --since 10m --no-log-prefix | grep RouterName \
+          | jq -r '[.ClientHost,.RequestHost,.RouterName,.entryPointName,.DownstreamStatus]|@tsv' | grep join
+100.118.113.78  join.pixelpeak.test  join@file  tailnet  200      (voor-meting)
+100.118.113.78  join.pixelpeak.test  join@file  tailnet  200      (na-meting)
+10.20.27.151    join.pixelpeak.test  join@file  lab      200
+```
+
+- **Wat verandert:** alleen de `Server`-header. De pagina is dezelfde (zelfde `Content-Length` en `Etag`), en de security headers van Traefik staan er nog op. De dienst blijft zonder login bereikbaar via het lab en Tailscale (p6.7).
+- **Wat niet verandert:** dat het nginx is, blijft zichtbaar; `server_tokens off` verbergt alleen het versienummer. Een aanvaller weet dus niet meer welke versie draait, en kan niet meteen gericht naar bekende fouten van die versie zoeken.
